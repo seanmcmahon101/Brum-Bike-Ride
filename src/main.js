@@ -13,7 +13,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .06
 const loader = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 /** A picture from public/tex, repeating. colour = true for albedo pictures. */
 const load = async (f, colour = false) => { const t = await loader.loadAsync(import.meta.env.BASE_URL + 'tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-const parts = import.meta.glob('./{buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), only = q.get('only')?.split(',');
+const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), only = q.get('only')?.split(',');
 const ctx = { THREE, renderer, scene, camera, load, q, phone, shadowFar: { value: new THREE.Vector2(70, 100) }, mods: {}, lite: q.has('lite'), player: { pos: new THREE.Vector3(), heading: 0, speed: 0, started: false }, errors: [] }; window.__ctx = ctx;
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 68; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 
@@ -29,8 +29,8 @@ async function start() {
   const render = daylight(ctx);
   const mods = { ground: () => import('./ground.js') }; for (const k in parts) mods[k.slice(2, -3)] = parts[k];
   for (const k in mods) if (k === 'ground' || !only || only.includes(k)) mods[k] = (p => () => p)(mods[k]());   // fetch all parts of the program at once
-  const words = { ground: 'Laying the roads', buildings: 'Putting up the buildings', landmarks: 'Polishing the Town Hall', trees: 'Planting the trees', verge: 'Watering the verges', sites: 'Swinging the cranes', street: 'Setting out the bollards', lanes: 'Dressing the back streets', traffic: 'Waking the tram', people: 'Calling everyone in to town', bike: 'Pumping up the tyres', hud: 'Nearly there' };
-  for (const k of ['ground', 'buildings', 'landmarks', 'trees', 'verge', 'sites', 'street', 'lanes', 'traffic', 'people', 'bike', 'hud']) {
+  const words = { ground: 'Laying the roads', steps: 'Sweeping the steps', buildings: 'Putting up the buildings', landmarks: 'Polishing the Town Hall', trees: 'Planting the trees', verge: 'Watering the verges', sites: 'Swinging the cranes', street: 'Setting out the bollards', lanes: 'Dressing the back streets', traffic: 'Waking the tram', people: 'Calling everyone in to town', bike: 'Pumping up the tyres', hud: 'Nearly there' };
+  for (const k of ['ground', 'steps', 'buildings', 'landmarks', 'trees', 'verge', 'sites', 'street', 'lanes', 'traffic', 'people', 'bike', 'hud']) {
     if (!mods[k] || only && k !== 'ground' && !only.includes(k)) continue; say(words[k]); await new Promise(r => setTimeout(r));
     const t = performance.now(); try { const m = await (await mods[k]()).create(ctx); ctx.mods[k] = m; if (m.group) { if (k === 'ground') m.group.renderOrder = 1; /* paint the ground last: most of it is hidden */ scene.add(m.group); } console.log(k, Math.round(performance.now() - t) + ' ms'); } catch (e) { ctx.errors.push(k + ': ' + (e.stack || e)); console.error(k, e); }
   }

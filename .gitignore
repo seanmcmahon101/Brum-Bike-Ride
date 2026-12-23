@@ -9,3 +9,5 @@ __pycache__/
 dev/out/**/*.jpg
 dev/out/**/*.png
 dev/out/**/*.webp
+data/north/
+dev/out/map/
