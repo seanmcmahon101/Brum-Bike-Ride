@@ -13,7 +13,7 @@ async function picture(f) {
   const t = await new THREE.TextureLoader().loadAsync(base + f); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
 }
 export async function loadWorld() {
-  const [meta, blocks, things, names, tram, hb, gb, mask, texA, texB, texC] = await Promise.all([json('meta.json'), json('buildings.json'), json('things.json'), json('names.json'), json('tram.json'), bin('height.binz'), bin('ground.binz'), pixels('mask.png'), picture('ground-a.webp'), picture('ground-b.webp'), picture('ground-c.webp')]);
+  const [beds, sites, meta, blocks, things, names, tram, hb, gb, mask, texA, texB, texC] = await Promise.all([json('beds.json'), json('sites.json'), json('meta.json'), json('buildings.json'), json('things.json'), json('names.json'), json('tram.json'), bin('height.binz'), bin('ground.binz'), pixels('mask.png'), picture('ground-a.webp'), picture('ground-b.webp'), picture('ground-c.webp')]);
   const hs = new Uint16Array(hb), { x0, z0, cell, nx, nz } = meta, H = Float32Array.from(hs, v => v / 500), row = nx + 1;
   /** Height of the bare land (road level), exactly as the ground mesh has it. y = 0 is meta.base metres above the sea. */
   function ground(x, z) {
@@ -28,7 +28,7 @@ export async function loadWorld() {
   for (const b of blocks) { b.y0 -= meta.base; b.y1 -= meta.base; b.g -= meta.base; b.style = meta.styles[b.s]; }
   const buildings = realise(blocks);
   const sunDir = new THREE.Vector3(...meta.sun);
-  return { meta, buildings, things, names, tram, ground, surface, y, mask, tex: { a: texA, b: texB, c: texC }, sunDir, groundBuffer: gb };
+  return { meta, beds, sites, buildings, things, names, tram, ground, surface, y, mask, tex: { a: texA, b: texB, c: texC }, sunDir, groundBuffer: gb };
 }
 /** Makes a MeshStandardMaterial darker in narrow streets: less sky reaches the ground there. Call once on each opaque material that stands in the street. */
 export function cityLight(mat, W, { fade = 26 } = {}) {

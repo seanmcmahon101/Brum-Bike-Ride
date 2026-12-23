@@ -78,7 +78,7 @@ const meter = /* glsl */ `
 const finish = /* glsl */ `
   uniform sampler2D radiance, occlusion, glow, eye;
   uniform float look;
-  uniform vec3 sunView;
+  uniform vec3 sunView, upView;
   uniform vec2 aoPixel;
 
   // A film-like curve with open shadows and a long shoulder (the ACES fit, with a fifth of a softer curve mixed in), applied mostly to brightness so that brick stays brick and sky stays blue.
@@ -116,11 +116,11 @@ float curve(float x) { float film = x * .84, open = x * 1.5; film = film * (2.51
     // Aerial perspective in linear light. Keep the photographed sky intact.
     float towardSun = max(dot(normalize(p), sunView), 0.);
     float forward = pow(towardSun, 8.);
+    vec3 air = vec3(.56, .69, .86) + vec3(.48, .39, .27) * forward;
     if (-p.z < 4500.) {
       float range = max(0., length(p) - 7.);
-      vec3 air = vec3(.56, .69, .86) + vec3(.48, .39, .27) * forward;
       rgb = mix(rgb, air, 1. - exp(-range * (.00034 + .00000054 * range)));
-    }
+    } else rgb = mix(rgb, air, exp(-max(dot(normalize(p), upView), 0.) * 17.));   // the sky sinks into the same haze, so the land has no edge
     rgb += vec3(.055, .043, .032) * forward * forward;
     // Light that scatters in the lens: only what is really bright (lamps, sun on glass and chrome) blooms.
     rgb += texture2D(glow, vUv).rgb * .085;
@@ -155,12 +155,12 @@ export function daylight(ctx) {
   const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), LEVELS = 6, downs = Array.from({ length: LEVELS }, target), ups = Array.from({ length: LEVELS - 1 }, target);
   let eyes = [target(), target()]; for (const e of eyes) e.texture.minFilter = e.texture.magFilter = THREE.NearestFilter; let jumped = 2;
   const pixel = new THREE.Vector2(), aoPixel = new THREE.Vector2(), halfView = new THREE.Vector2();
-  const sunView = new THREE.Vector3();
+  const sunView = new THREE.Vector3(), upView = new THREE.Vector3();
   const uniforms = {
     radiance: { value: frame.texture }, depthMap: { value: frame.depthTexture }, occlusion: { value: ao.texture }, glow: { value: ups[0].texture }, eye: { value: null }, look: { value: 0 },
     from: { value: null }, texel: { value: new THREE.Vector2() }, first: { value: 0 }, before: { value: null }, ease: { value: 1 },
     clip: { value: new THREE.Vector2(camera.near, 1 - camera.near / camera.far) },
-    pixel: { value: pixel }, aoPixel: { value: aoPixel }, halfView: { value: halfView }, sunView: { value: sunView }
+    pixel: { value: pixel }, aoPixel: { value: aoPixel }, halfView: { value: halfView }, sunView: { value: sunView }, upView: { value: upView }
   };
   const pass = (fragment, more = {}) => new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms, ...more, depthTest: false, depthWrite: false, fragmentShader: common + fragment,
@@ -175,7 +175,7 @@ export function daylight(ctx) {
     const { width, height } = renderer.domElement;
     if (width !== frame.width || height !== frame.height) {
       frame.setSize(width, height); for (let i = 0; i < LEVELS; i++) { const w = Math.max(2, width >> i + 1), h = Math.max(2, height >> i + 1); downs[i].setSize(w, h); ups[i]?.setSize(w, h); }
-      const scale = Math.min(1, Math.sqrt(1600000 / (width * height)));
+      const scale = Math.min(1, Math.sqrt(1000000 / (width * height)));
       ao.setSize(Math.ceil(width * scale), Math.ceil(height * scale));
       pixel.set(1 / width, 1 / height);
       aoPixel.set(1 / ao.width, 1 / ao.height);
@@ -190,7 +190,7 @@ export function daylight(ctx) {
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
     halfView.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
-    sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse);
+    sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse); upView.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
     renderer.setRenderTarget(ao);
     shadow.render(renderer);
     // bloom

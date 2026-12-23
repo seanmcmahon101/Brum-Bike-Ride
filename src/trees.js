@@ -201,14 +201,15 @@ export async function create(ctx) {
   }
 
   const planes = new Float32Array(24), P = new THREE.Matrix4(), cam = ctx.camera, n = KINDS.map(() => [0, 0, 0, 0]), last = V(1e9, 0, 0), lastDir = V(), dir = V();
+  let seenTurn = -1;
   function update(dt, t) {
-    uTime.value = t; const e = cam.position; uEye.value.copy(e); cam.updateMatrixWorld(); cam.getWorldDirection(dir); if (e.distanceToSquared(last) < 1e-4 && dir.distanceToSquared(lastDir) < 1e-6) return; last.copy(e); lastDir.copy(dir);
+    uTime.value = t; const e = cam.position; uEye.value.copy(e); cam.updateMatrixWorld(); cam.getWorldDirection(dir); const H = ctx.horizon, turn = H?.turn; if (e.distanceToSquared(last) < 1e-4 && dir.distanceToSquared(lastDir) < 1e-6 && turn === seenTurn) return; seenTurn = turn; last.copy(e); lastDir.copy(dir);
     const a = P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements; for (let i = 0; i < 4; i++) { const row = i >> 1, s = i & 1 ? -1 : 1; let l = 0; for (let k = 0; k < 4; k++) planes[i * 4 + k] = a[k * 4 + 3] + s * a[k * 4 + row]; l = 1 / hypot(planes[i * 4], planes[i * 4 + 1], planes[i * 4 + 2]); for (let k = 0; k < 4; k++) planes[i * 4 + k] *= l; }
     for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) n[k][j] = 0;
     for (let i = 0; i < N; i++) {
       const x = cx[i * 4], y = cx[i * 4 + 1], z = cx[i * 4 + 2], r = cx[i * 4 + 3], k = kind[i], o = i * 16, D = hypot(x - e.x, mats[o + 13] - e.y, z - e.z), S = sets[k];
       if (D < 150 && (x - e.x) * dir.x + (z - e.z) * dir.z > -45) { S[3].instanceMatrix.array.set(mats.subarray(o, o + 16), n[k][3]++ * 16); }
-      const m = r + D * .05; let seen = true; for (let p = 0; p < 4; p++) if (planes[p * 4] * x + planes[p * 4 + 1] * y + planes[p * 4 + 2] * z + planes[p * 4 + 3] < -m) { seen = false; break; } if (!seen) continue;
+      const m = r + D * .05; let seen = true; for (let p = 0; p < 4; p++) if (planes[p * 4] * x + planes[p * 4 + 1] * y + planes[p * 4 + 2] * z + planes[p * 4 + 3] < -m) { seen = false; break; } if (!seen || H && !H.sees(x, z, r * .8, y + r * .85)) continue;
       for (let j = 0; j < 3; j++) if (D > bands[j][0] - .5 && D < bands[j][3] + .5) S[j].instanceMatrix.array.set(mats.subarray(o, o + 16), n[k][j]++ * 16);
     }
     for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) { const I = sets[k][j], c = n[k][j]; I.count = c; I.visible = c > 0; if (c) { const A = I.instanceMatrix; A.clearUpdateRanges(); A.addUpdateRange(0, c * 16); A.needsUpdate = true; } }

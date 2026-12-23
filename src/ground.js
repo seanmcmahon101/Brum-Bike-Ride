@@ -144,7 +144,7 @@ export async function create(ctx) {
           if (gA.b > .02 && gA.b < .98) { vec2 q = .6 / uBox.zw; vec2 sl = vec2(texture2D(tA, cuv + vec2(q.x, 0.)).b - texture2D(tA, cuv - vec2(q.x, 0.)).b, texture2D(tA, cuv + vec2(0., q.y)).b - texture2D(tA, cuv - vec2(0., q.y)).b) / 1.2;
             float slope = max(length(sl), .12), aw = max(fpw.x, fpw.y) * .8 + .004; inside = (gA.b - .5) / slope; float rag = inside + (vn(vP.xz * 17.) - .5) * .07 + (fine - .5) * .05;
             lawnEdge = vec2(smoothstep(.06 - aw, .06 + aw, rag), (smoothstep(-.07 - aw, -.07 + aw, inside) - smoothstep(.06 - aw, .06 + aw, rag)) * (1. - smoothstep(.35, .9, aw * 6.))); }
-          vec2 u = vP.xz / 2.7;
+          float siteWet = 0.; vec2 u = vP.xz / 2.7;
           float grit = clamp((texture(cA, vec3(u, 2.)).g - .237) * 9., -.85, .85);
           vec2 bump = texture(nA, vec3(u, 2.)).xy * 2. - 1.;
           vec4 fl = flags(vP.xz * slabDir, vec2(.9, .6), .006, grit, vec2(max(fpw.x, fpw.y)));
@@ -166,7 +166,11 @@ export async function create(ctx) {
           col = mix(col, york, pz) * (.73 + .31 * big + .12 * fine);
           nm.xy = mix(nm.xy, streetDir * (textureGrad(nA, vec3(uv, 1.), dx, dy).xy * 2. - 1.) * .85, pz);
           vec2 u4 = vP.xz / 2.; vec3 cs = texture(cA, vec3(u4, 4.)).rgb * .95; col = mix(col, cs, se); nm = mix(nm, texture(nA, vec3(u4, 4.)).xyz * 2. - 1., se);
-          col = mix(col, vec3(.3, .25, .2) * (.6 + fine * .5), ya);
+          if (ya > .01) {   // a building site: clay churned by tyres, crushed stone where the lorries run, standing water in the ruts
+            vec2 y = vP.xz + 3. * vec2(vn(vP.xz * .06), vn(vP.xz * .06 + 9.)); float lump = vn(vP.xz * 1.7) * .5 + vn(vP.xz * 5.3) * .3 + h21(floor(vP.xz * 23.)) * .2, haul = smoothstep(.45, .62, vn(y * .045 + 3.)), dirn = vn(vP.xz * .021 + 60.) * 5., rut = mix(.5, abs(fract((vP.x * cos(dirn) + vP.z * sin(dirn)) * .42) - .5), smoothstep(.5, .62, vn(vP.xz * .05 + 17.)));
+            vec3 clay = mix(vec3(.088, .056, .035), vec3(.19, .13, .085), lump * .8 + .35 * big), stoneCol = vec3(.19, .178, .158) * (.55 + .75 * lump);
+            vec3 mud = mix(clay, stoneCol, haul) * (1. - .38 * smoothstep(.16, .05, rut) * (1. - .5 * haul)); siteWet = ya * smoothstep(.63, .68, vn(y * .19 + 40.) + .1 * lump) * (1. - .7 * haul);
+            col = mix(col, mix(mud, mud * .42, siteWet), ya); nm.xy = mix(nm.xy, (vec2(vn(vP.xz * 3.1 + .2), vn(vP.xz * 3.1 + 7.)) - .5) * 1.5 * (1. - siteWet), ya); }
           vec2 worldDx = dFdx(vP.xz), worldDy = dFdy(vP.xz);
           // Nobody lays slabs on a slope this steep: it is a planted bank.
           float bank = smoothstep(.872, .862, vNw.y + (fine - .5) * .012) * (1. - st) * (1. - gr); gr = max(gr, bank);
@@ -205,7 +209,7 @@ export async function create(ctx) {
             nm = mix(nm, vec3(bump + relief * detail, 1.), st);
           }
           float wear = clamp(.86 - .18 * pz + .12 * (fine - .5) + .1 * grit + .15 * gr, .47, .98);
-          gRough = wear;
+          gRough = mix(wear, .07, siteWet);
           if (wa > .001) { // canal water: brown-green, never quite still, darker under the bank
             float e = .07, w0 = wave(vP.xz), calm = 1. / (1. + 14. * max(fpw.x, fpw.y)); vec2 rip = vec2(wave(vP.xz + vec2(e, 0.)) - w0, wave(vP.xz + vec2(0., e)) - w0) / e;
             nm = mix(nm, vec3(-rip * .13 * calm, 1.), wa); col = mix(col, mix(vec3(.030, .040, .026), vec3(.052, .066, .046), big), wa); gRough = mix(wear, mix(.12, .05, calm), wa); }
@@ -216,12 +220,12 @@ export async function create(ctx) {
       .replace('#include <aomap_fragment>', `float sv = .2 + .8 * gB.r; reflectedLight.indirectDiffuse *= mix(sv, 1., .22) * mix(vec3(1.1, 1.02, .93), vec3(1.), gB.r); reflectedLight.indirectSpecular *= sv * sv;
         float far = smoothstep(uFar.x, uFar.y, distance(vP.xz, uEye.xz)); reflectedLight.directDiffuse *= mix(1., gB.g, far); reflectedLight.directSpecular *= mix(1., gB.g, far);`);
   };
-  for (const [a, c] of meta.ranges) {
+  const tiles = []; for (const [a, c] of meta.ranges) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('normal', N); g.setAttribute('cls', C);
     const sub = idx.subarray(a, a + c); g.setIndex(new THREE.BufferAttribute(sub, 1)); const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < c; i++) { const k = sub[i] * 3; b.expandByPoint(v.set(pos[k], pos[k + 1], pos[k + 2])); }
-    g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
+    g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); tiles.push(m);
   }
-  const kerbs = kerbMeshes(ctx, edge, pos, maps, yellows(W)); group.add(kerbs, decals(ctx));
+  const kerbs = kerbMeshes(ctx, edge, pos, maps, yellows(W)); group.add(kerbs, decals(ctx)); for (const o of kerbs.children) if (o.isMesh) tiles.push(o);
   const grass = meadow(ctx, maps); if (grass) group.add(grass.group);
   const ribbon = (lists, lift, mt) => { const p = [], ix = [], nn = []; for (const [w, l] of lists) { const m = l.length / 2, k0 = p.length / 3; for (let i = 0; i < m; i++) { const a = Math.max(i - 1, 0) * 2, b = Math.min(i + 1, m - 1) * 2; let dx = l[b] - l[a], dz = l[b + 1] - l[a + 1]; const s = w / 2 / (Math.hypot(dx, dz) || 1); dx *= s; dz *= s; const x = l[i * 2], z = l[i * 2 + 1]; for (const q of [1, -1]) { const X = x + dz * q, Z = z - dx * q; p.push(X, W.y(X, Z) + lift, Z); nn.push(0, 1, 0); } if (i) { const k = k0 + i * 2; ix.push(k - 2, k - 1, k, k - 1, k + 1, k); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setIndex(ix); const o = new THREE.Mesh(g, mt); o.receiveShadow = true; group.add(o); };
@@ -237,7 +241,7 @@ export async function create(ctx) {
     const pit = new THREE.Mesh(new THREE.PlaneGeometry(meta.w - 4, meta.h - 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0e0f11, fog: false })); pit.position.set(meta.x0 + meta.w / 2, 8.4, meta.z0 + meta.h / 2); group.add(pit);   // dark under the houses, so that no gap ever shines
     group.add(skyline(W)); }
   ironwork(group, W);
-  return { group, update(dt, t) { uni.uT.value = t; kerbs.userData.near(ctx.camera.position); grass?.update(dt, t); } };
+  return { group, tiles, update(dt, t) { uni.uT.value = t; kerbs.userData.near(ctx.camera.position); grass?.update(dt, t); } };
 }
 
 /** Which way the paving runs: along the nearest street. One byte per 2 m, 0..255 for 0..180 degrees, spread outwards from the street lines. */

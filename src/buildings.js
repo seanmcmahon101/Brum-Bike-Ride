@@ -59,7 +59,10 @@ function trimMaterial(ctx, scans, sign, art) {
         else if (code == 12) { c *= .92 + .1 * fine; gR = .95; }
         else if (code == 13) { gR = .34; c *= .95 + .08 * mid; }
         else if (code == 14) { gR = .38; gM = .75; }
-        else if (code == 15) { c *= mix(.55, 1.15, vn(q * .35)) * (.8 + .4 * fine); gR = .97; }
+        else if (code == 15) { // a flat roof: felt laid in strips and patched, or a pale membrane, with grit, moss at the edges of puddles and years of weather
+          float w = max(fwidth(q.x), fwidth(q.y)), pale = smoothstep(.12, .2, c.r), near = 1. - smoothstep(.12, .5, w), a = pale > .5 ? 1.9 : 1.02; vec2 r = pale > .5 ? q.yx : q; float n = floor(r.x / a), f = abs(fract(r.x / a) - .5) * a, e = fract(sin(n * 91.7) * 4375.5), lap = abs(fract(r.y / 8. + e) - .5) * 8.;
+          float seam = (1. - smoothstep(.02, .05 + w, min(a * .5 - f, 4. - lap))) * near, low = vn(q * .11 + 7.) * .65 + vn(q * .43) * .35, pond = smoothstep(.55, .6, low), rim = smoothstep(.5, .55, low) - pond; vec2 p = floor(q / 3.7); float h = fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); vec2 g = abs(fract(q / 3.7) - .5); float patch_ = step(.86, h) * step(max(g.x, g.y * 1.4), .33);
+          c *= (.8 + .22 * mix(.5, e, near)) * (.84 + .32 * fine) * mix(1., .72, pond) * mix(1.02, .8, vn(q * .035)); c = mix(c, c * vec3(1.12, 1.16, .84), rim * .6); c = mix(c, vec3(dot(c, vec3(.333))) * mix(1.5, .7, pale), patch_ * .55); c *= 1. - .34 * seam; gR = mix(.96, .5, pond * .6); }
         else if (code == 16) { c *= mix(.75, 1.1, mid); float r = abs(fract(q.x / .6) - .5); c *= 1. - .3 * smoothstep(.04, .0, r); gR = .55; }
         else if (code == 17) { c *= mix(.86, 1.04, mid); gR = .6; }
         else if (code == 20) { vec3 m = texture2D(uSign, vU.xy).rgb; int ch = int(vD.a * 255. + .5); float k = ch == 0 ? m.r : ch == 1 ? m.g : m.b; vec3 t = pow(vD.rgb, vec3(2.2)); c = mix(c, t, k); gR = mix(.34, .5, k); gGlow = t * k * .05; }
@@ -354,6 +357,7 @@ export async function create(ctx) {
     const slate = [0x5a6068, 0x565a60, 0x6a6a6c, 0x625a58][(R() * 4) | 0]; let pitched = false;
     if (b.m && V.length === 1) pitched = slopes(b, d, O.filter((p, i) => { const a = O[(i + O.length - 1) % O.length], c = O[(i + 1) % O.length], l = Math.hypot(c.x - a.x, c.y - a.y) || 1; return Math.abs((p.x - a.x) * (c.y - a.y) - (p.y - a.y) * (c.x - a.x)) / l > .22; }), slate, tr);
     if (!pitched) cap(tr, O, V.slice(1), b.y1, old ? 0x5d5c5a : [0x6e6d6a, 0x8a8880, 0x5a5a5c][(R() * 3) | 0], FELT);
+    if (!pitched && sizeOf(O) > 90 && !['discs', 'library', 'mirror', 'rotunda', 'carpark'].includes(b.style)) clutter(b, d, O, cx, cz);
     if (b.k && (b.style === 'library' || b.y0 - b.g < 26 && b.style === 'glass')) cap(tr, O, [], b.y0, 0x4a4c50, PANEL, true);      // the Library's boxes overhang
     const S = rings[0]; if (!S) return; const area = Math.abs(O.reduce((a, p, i) => { const q = O[(i + 1) % O.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2;
     if (old && !d.bare && b.y1 - b.g < 32) { let k = 0; for (const s of S) if (s.L > 3.5 && k < 3 && (s.cov || !s.street) && R() < .5) { const t = .25 + R() * .5, x = s.ax + (s.bx - s.ax) * t - s.nx * .75, z = s.az + (s.bz - s.az) * t - s.nz * .75, tl = tile(x, z).trim; tl.g = b.g; chimney(tl, x, z, s.nx, s.nz, b.y1, (pitched ? b.m : .6) + 1.5 + R() * 1.2, .9 + R() * 1.5, d.st === 'brick' ? d.tint : 0x84503e, 1, R); k++; } }
@@ -361,6 +365,17 @@ export async function create(ctx) {
       const k = Math.min(6, 1 + area / 500 | 0), ex = S.reduce((a, s) => s.L > a.L ? s : a);
       for (let i = 0, tries = 0; i < k && tries < 40; tries++) { const p = O[(R() * O.length) | 0], t = .25 + .6 * R(), x = p.x + (cx - p.x) * t, z = p.y + (cz - p.y) * t, w = 1.4 + R() * 3, l = 1.2 + R() * 2; if (![[w, l], [-w, l], [w, -l], [-w, -l], [0, 0]].every(([a, c]) => Math.abs(over(x + ex.nz * a + ex.nx * c, z - ex.nx * a + ex.nz * c) - b.y1) < .3)) continue; i++; const tl = tile(x, z).trim; tl.g = b.g; tl.box({ x, y: b.y1, z, rx: ex.nz, rz: -ex.nx, nx: ex.nx, nz: ex.nz }, -w, w, 0, i === 1 ? 2.8 : 1 + R() * 1.3, -l, l, i === 1 ? shade(d.tint, .8) : 0x9a9d9e, i === 1 ? PANEL : LEAD, 'flrkt'); }
     }
+  }
+  function sizeOf(O) { return Math.abs(O.reduce((a, p, i) => { const q = O[(i + 1) % O.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2; }
+  /** What stands on a flat roof: rooflights, extract units, ducts, solar panels, squared up with the longest side. */
+  function clutter(b, d, O, cx, cz) {
+    const R = rng(b.r * 7919 + 5), A = sizeOf(O); let long = 0, rx = 1, rz = 0; O.forEach((p, i) => { const q = O[(i + 1) % O.length], l = Math.hypot(q.x - p.x, q.y - p.y); if (l > long) { long = l; rx = (q.x - p.x) / l; rz = (q.y - p.y) / l; } });
+    const nx = -rz, nz = rx, taken = [], fits = (x, z, w, l) => !taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] + Math.max(w, l) + .5) && [[w, l], [-w, l], [w, -l], [-w, -l], [0, 0], [w, 0], [0, l], [-w, 0], [0, -l]].every(([a, c]) => Math.abs(over(x + rx * a * 1.15 + nx * c * 1.15, z + rz * a * 1.15 + nz * c * 1.15) - b.y1) < .3), solar = !d.old && R() < .38, n = Math.min(d.old ? 5 : 9, 1 + A / (d.old ? 110 : 150) | 0);
+    for (let i = 0, t = 0; i < n && t < n * 6; t++) { const p = O[R() * O.length | 0], u = .15 + .8 * R(), x = p.x + (cx - p.x) * u + (R() - .5) * 5, z = p.y + (cz - p.y) * u + (R() - .5) * 5, k = R(), big = solar && k < .6, w = big ? 3.4 : k < .4 ? .9 : .55, l = big ? 2.4 : k < .4 ? .6 : .55; if (!fits(x, z, w, l)) continue; i++; taken.push([x, z, Math.max(w, l)]); const tr = tile(x, z).trim, F = { x, y: b.y1, z, rx, rz, nx, nz }; tr.g = b.g;
+      if (big) for (const o of [-1.7, 0, 1.7]) { tr.quad(F, [-w, .16, o + .6], [w, .16, o + .6], [w, .62, o - .5], [-w, .62, o - .5], 0x16202f, 14); tr.quad(F, [w, .05, o - .52], [-w, .05, o - .52], [-w, .62, o - .5], [w, .62, o - .5], 0x8b8f92, PANEL); }
+      else if (k < .4) { tr.box(F, -w, w, 0, .22, -l, l, 0xb9bab6, PANEL, 'flrk'); tr.quad(F, [-w, .22, l], [w, .22, l], [w, .42, 0], [-w, .42, 0], 0x6f8796, PAINT); tr.quad(F, [w, .22, -l], [-w, .22, -l], [-w, .42, 0], [w, .42, 0], 0x6f8796, PAINT); }                                  // rooflight
+      else if (k < .72) { tr.box(F, -w, w, .12, .9 + R() * .5, -l, l, 0xb2b5b4, PANEL); tr.box(F, -w * .6, w * .6, .9, 1.45, -l * .6, l * .6, 0x3a3d3f, PANEL, 'flrkt'); }                                                                             // extract
+      else { const L = 1.6 + R() * 2; if (fits(x, z, L, .4)) tr.box(F, -L, L, .25, .7, -.3, .3, 0xa4a8a8, LEAD); else tr.box(F, -.25, .25, 0, .8, -.25, .25, 0x7d7f7f, PANEL); } }
   }
   /** A slate roof: slopes over the open sides, gables against taller neighbours, dormers when it is steep. False if the outline is too awkward. */
   function slopes(b, d, P, slate, tr) {
@@ -387,7 +402,10 @@ export async function create(ctx) {
 
   const scans = await scanning; mark('scans'); const dt = new Float32Array(rows.length * 32); rows.forEach((r, i) => { if (r.length !== 32) throw Error('design row ' + i + ' has ' + r.length); dt.set(r, i * 32); }); const tex = new THREE.DataTexture(dt, 8, rows.length, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
   const wm = wallMaterial(ctx, scans, tex, show, pics), tm = trimMaterial(ctx, scans, atlas.texture, art.texture), stats = { walls: 0, trim: 0, shops: fronts.length, lost, tiles: tiles.size };
-  for (const { wall: a, trim: c } of tiles.values()) for (const [q, m, k] of [[a, wm, 'walls'], [c, tm, 'trim']]) { if (!q.n) continue; const o = new THREE.Mesh(q.geometry(), m); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; group.add(o); stats[k] += q.n / 2; }
+  // First only the depth of all walls, which costs next to nothing: nothing that stands behind a building is painted after that.
+  const veil = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  for (const { wall: a, trim: c } of tiles.values()) for (const [q, m, k] of [[a, wm, 'walls'], [c, tm, 'trim']]) { if (!q.n) continue; const o = new THREE.Mesh(q.geometry(), m); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; group.add(o); stats[k] += q.n / 2;
+    if (k === 'walls') { const z = new THREE.Mesh(o.geometry, veil); z.renderOrder = -10; z.matrixAutoUpdate = false; group.add(z); } }
   mark('meshes'); stats.marks = marks;
   /** roofAt(x, z): height of the highest roof there, -99 where there is none. shops: every shopfront as built, {x, z: middle of the front at the wall, nx, nz: into the street, w, kind: index into KINDS, door: metres from the middle along (nz, -nx)}. */
   return { group, roofAt: over, shops: fronts, stats };
