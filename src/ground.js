@@ -237,8 +237,10 @@ export async function create(ctx) {
   const off = (l, o) => { const r = []; for (let i = 0; i < l.length; i += 2) { const a = Math.max(i - 2, 0), b = Math.min(i + 2, l.length - 2), dx = l[b] - l[a], dz = l[b + 1] - l[a + 1], s = o / (Math.hypot(dx, dz) || 1); r.push(l[i] - dz * s, l[i + 1] + dx * s); } return r; };
   const pairs = W.things.rails.flatMap(l => [off(l, .7175), off(l, -.7175)]); ribbon(pairs.map(l => [.105, l]), .01, slot); ribbon(pairs.map(l => [.055, l]), .016, steel);
   // the rest of the city, far away and hazy
-  { const g = new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5f665c, roughness: 1 })); const e = 0; m.position.y = 8; m.renderOrder = -1; group.add(m);
-    const pit = new THREE.Mesh(new THREE.PlaneGeometry(meta.w - 4, meta.h - 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0e0f11, fog: false })); pit.position.set(meta.x0 + meta.w / 2, 8.4, meta.z0 + meta.h / 2); group.add(pit);   // dark under the houses, so that no gap ever shines
+  { const g = new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5f665c, roughness: 1 })); m.position.y = -6; m.renderOrder = -1; group.add(m);
+    const cell = 24, sheet = new THREE.PlaneGeometry(meta.w - 4, meta.h - 4, meta.w / cell, meta.h / cell).rotateX(-Math.PI / 2), cx = meta.x0 + meta.w / 2, cz = meta.z0 + meta.h / 2, Q = sheet.attributes.position; let deep = 8.4;
+    for (let i = 0; i < Q.count; i++) { let y = 8.4; for (let a = -cell; a <= cell; a += 6) for (let b = -cell; b <= cell; b += 6) y = Math.min(y, W.ground(Q.getX(i) + cx + a, Q.getZ(i) + cz + b) - 1.2); Q.setY(i, y); deep = Math.min(deep, y); }   // Digbeth lies lower than the rest: a flat sheet would flood it
+    console.info('lowest land', (deep + 1.2).toFixed(1)); const pit = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ color: 0x0e0f11, fog: false })); pit.position.set(cx, 0, cz); group.add(pit);   // dark under the houses, so that no gap ever shines
     group.add(skyline(W)); }
   ironwork(group, W);
   return { group, tiles, update(dt, t) { uni.uT.value = t; kerbs.userData.near(ctx.camera.position); grass?.update(dt, t); } };
