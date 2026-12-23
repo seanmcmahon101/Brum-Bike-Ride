@@ -1,0 +1,14 @@
+loaded in 12.8 s | ground 200 ms, buildings 819 ms, landmarks 523 ms, trees 178 ms, street 248 ms, traffic 486 ms, people 160 ms, bike 714 ms, hud 144 ms
+vic 11.3 ms 310 calls 2.01 M tris
+chamb 11.6 ms 230 calls 1.39 M tris
+colmore 10.5 ms 229 calls 1.55 M tris
+philips 10.3 ms 224 calls 1.53 M tris
+park 10.4 ms 294 calls 2.15 M tris
+snow 10.4 ms 174 calls 1.02 M tris
+edmund 10.1 ms 212 calls 1.35 M tris
+church 10.3 ms 182 calls 1.21 M tris
+john 11.0 ms 129 calls 0.76 M tris
+bull 11.0 ms 170 calls 1.15 M tris
+highst 11.0 ms 183 calls 1.09 M tris
+moor 10.6 ms 252 calls 1.44 M tris
+no errors

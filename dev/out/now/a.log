@@ -1,0 +1,14 @@
+loaded in 12.4 s | ground 205 ms, buildings 821 ms, landmarks 512 ms, trees 172 ms, street 243 ms, traffic 484 ms, people 158 ms, bike 707 ms, hud 148 ms
+peck 11.0 ms 200 calls 1.11 M tris
+cannon 11.8 ms 247 calls 1.52 M tris
+bennetts 11.0 ms 230 calls 1.45 M tris
+ethel 11.6 ms 201 calls 1.14 M tris
+temple 10.6 ms 227 calls 1.68 M tris
+fore 11.0 ms 219 calls 1.23 M tris
+warwick 11.0 ms 178 calls 0.98 M tris
+cherry 10.6 ms 197 calls 1.15 M tris
+corp 10.8 ms 226 calls 1.41 M tris
+pinfold 11.7 ms 225 calls 1.28 M tris
+hill 10.5 ms 289 calls 1.67 M tris
+waterloo 10.7 ms 248 calls 1.62 M tris
+no errors

@@ -1,0 +1,9 @@
+// node dev/ui.mjs [only]   Pictures of the start screen, the ride display, a found sight, the map and the pause sheet: wide and narrow, side by side. Add w or n as second word for one of them.
+import puppeteer from 'puppeteer-core'; import os from 'node:os'; import path from 'node:path';
+const exe = 'C:/Program Files/Google/Chrome/Application/chrome.exe', only = process.argv[2] && process.argv[2] !== 'all' ? '&only=' + process.argv[2] : '', which = process.argv[3];
+await Promise.all([['w', 1280, 720], ['n', 390, 800]].filter(v => !which || v[0] === which).map(async ([n, width, height]) => {
+  const b = await puppeteer.launch({ executablePath: exe, userDataDir: path.join(os.tmpdir(), 'brum-tour-ui' + n), headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+  try { const p = await b.newPage(), log = [], wait = ms => new Promise(r => setTimeout(r, ms)); p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text())); await p.setViewport({ width, height, hasTouch: n === 'n', isMobile: n === 'n' }); await p.goto('http://localhost:5199/?x=1' + only); await p.waitForFunction('window.__ready', { timeout: 50000 }); await wait(800);
+    const s = f => p.screenshot({ path: `dev/out/ui-${n}-${f}.png` }); await s('start'); await p.click('[data-a=go]'); await wait(2200); await s('ride'); await p.evaluate(() => { const c = window.__ctx; c.mods.bike ? c.mods.bike.goTo(-196, 116, 5) : c.player.pos.set(-196, 36, 116); }); await wait(1300); await s('found'); await p.click('.tools [data-a=map]'); await wait(250); await s('map'); await p.click('.shut'); await p.click('.tools [data-a=rest]'); await wait(200); await s('rest'); console.log(n, log.slice(0, 5), await p.evaluate(() => window.__ctx.errors));
+  } finally { await b.close(); }
+}));

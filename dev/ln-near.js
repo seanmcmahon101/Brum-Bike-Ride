@@ -1,0 +1,2 @@
+// for ln-cam -e: what stands within 14 m of where the ride starts, and whose it is
+(() => { const c = __ctx, L = c.mods.lanes, p = { x: -120, z: 120 }, r = v => +v.toFixed(1); return JSON.stringify({ start: [r(p.x), r(p.z)], mine: L.put.filter(q => Math.hypot(q[1] - p.x, q[3] - p.z) < 14).map(q => [q[0], r(q[1]), r(q[3])]), street: c.mods.street.solid.slice(0, L.stats.before).filter(s => Math.hypot(s.x - p.x, s.z - p.z) < 14).map(s => [r(s.x), r(s.z), s.r]) }); })()

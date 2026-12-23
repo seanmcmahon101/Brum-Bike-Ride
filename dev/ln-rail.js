@@ -1,0 +1,2 @@
+// for ln-cam -e: what of the street's own furniture stands where a tram passes
+(() => { const c = __ctx, L = c.mods.lanes, T = c.mods.traffic, S = c.mods.street, l = S.solid.slice(0, L.stats.before).map(q => { const t = T.trackAt(q.x, q.z, 3); return t && t.d - q.r < 1.6 ? [+(t.d - q.r).toFixed(2), +q.x.toFixed(1), +q.z.toFixed(1), q.r, c.W.surface(q.x, q.z)] : null; }).filter(Boolean); return l.length + ' ' + JSON.stringify(l.sort((a, b) => a[0] - b[0])) + ' keys ' + Object.keys(S); })()

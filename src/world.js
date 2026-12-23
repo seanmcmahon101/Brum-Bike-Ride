@@ -1,0 +1,56 @@
+// The baked city: loads public/world and answers "how high is the ground here, and what is it?"
+import * as THREE from 'three';
+import { realise } from './brum.js';
+const base = import.meta.env.BASE_URL + 'world/';
+const json = f => fetch(base + f).then(r => r.json()), bin = f => fetch(base + f).then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+export const KERB = .11;
+async function pixels(f) {
+  const b = await createImageBitmap(await (await fetch(base + f)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
+  const d = g.getImageData(0, 0, b.width, b.height).data, o = new Uint8Array(b.width * b.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return { w: b.width, h: b.height, d: o };
+}
+async function picture(f) {
+  const t = await new THREE.TextureLoader().loadAsync(base + f); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+}
+export async function loadWorld() {
+  const [meta, blocks, things, names, tram, hb, gb, mask, texA, texB, texC] = await Promise.all([json('meta.json'), json('buildings.json'), json('things.json'), json('names.json'), json('tram.json'), bin('height.binz'), bin('ground.binz'), pixels('mask.png'), picture('ground-a.webp'), picture('ground-b.webp'), picture('ground-c.webp')]);
+  const hs = new Uint16Array(hb), { x0, z0, cell, nx, nz } = meta, H = Float32Array.from(hs, v => v / 500), row = nx + 1;
+  /** Height of the bare land (road level), exactly as the ground mesh has it. y = 0 is meta.base metres above the sea. */
+  function ground(x, z) {
+    let a = (x - x0) / cell, b = (z - z0) / cell; a = a < 0 ? 0 : a > nx - 1e-4 ? nx - 1e-4 : a; b = b < 0 ? 0 : b > nz - 1e-4 ? nz - 1e-4 : b;
+    const i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * row + i, p = H[k], q = H[k + 1], r = H[k + row], s = H[k + row + 1];
+    return u > v ? p + u * (q - p) + v * (s - q) : p + v * (r - p) + u * (s - r);
+  }
+  /** 0 blocked, 1 road, 2 paving, 3 grass, 4 steps, 5 water */
+  function surface(x, z) { const i = ((x - x0) * 2) | 0, j = ((z - z0) * 2) | 0; return i < 0 || j < 0 || i >= mask.w || j >= mask.h ? 0 : mask.d[j * mask.w + i]; }
+  /** Height of what you stand on: pavements are a kerb higher than roads. */
+  const y = (x, z) => ground(x, z) + (surface(x, z) === 1 ? 0 : KERB);
+  for (const b of blocks) { b.y0 -= meta.base; b.y1 -= meta.base; b.g -= meta.base; b.style = meta.styles[b.s]; }
+  const buildings = realise(blocks);
+  const sunDir = new THREE.Vector3(...meta.sun);
+  return { meta, buildings, things, names, tram, ground, surface, y, mask, tex: { a: texA, b: texB, c: texC }, sunDir, groundBuffer: gb };
+}
+/** Makes a MeshStandardMaterial darker in narrow streets: less sky reaches the ground there. Call once on each opaque material that stands in the street. */
+export function cityLight(mat, W, { fade = 26 } = {}) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    before?.call(mat, s, r);
+    s.uniforms.uCityB = { value: W.tex.b }; s.uniforms.uCityBox = { value: new THREE.Vector4(W.meta.x0, W.meta.z0, W.meta.w, W.meta.h) }; s.uniforms.uCityFade = { value: fade };
+    if (!s.vertexShader.includes('vCityPos')) {
+      s.vertexShader = 'varying vec3 vCityPos;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 cp = vec4(transformed, 1.);
+        #ifdef USE_BATCHING
+          cp = batchingMatrix * cp;
+        #endif
+        #ifdef USE_INSTANCING
+          cp = instanceMatrix * cp;
+        #endif
+          vCityPos = (modelMatrix * cp).xyz; }`);
+      s.fragmentShader = 'varying vec3 vCityPos;\n' + s.fragmentShader;
+    }
+    s.fragmentShader = 'uniform sampler2D uCityB; uniform vec4 uCityBox; uniform float uCityFade;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec2 cuv = (vCityPos.xz - uCityBox.xy) / uCityBox.zw; float sv = texture2D(uCityB, cuv, 2.).r; sv = mix(sv, 1., clamp(vCityPos.y / uCityFade - .35, 0., .8)); sv = .18 + .82 * sv;
+        reflectedLight.indirectDiffuse *= sv; reflectedLight.indirectSpecular *= sv; }`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (key ? key() : '') + 'city'; return mat;
+}

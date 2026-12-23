@@ -1,0 +1,3 @@
+// contact sheets of cached figures: node dev/lm-sheet.mjs out.png size name...
+import fs from 'node:fs'; import { preview } from './lm-sculpt.mjs';
+const [out, S, ...n] = process.argv.slice(2); preview(out, n.map(k => JSON.parse(fs.readFileSync(new URL(`./out/lm-${k}.json`, import.meta.url)))), [0, 50, 90, 180, 270].slice(0, 4), +S);

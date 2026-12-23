@@ -1,0 +1,90 @@
+{
+ "72875377": {
+  "style": "rotunda",
+  "h": 81,
+  "first": true
+ },
+ "37716925": {
+  "style": "blank",
+  "h": 4
+ },
+ "25078214": {
+  "style": "stone"
+ },
+ "28288365": {
+  "style": "stone"
+ },
+ "28288366": {
+  "style": "stone"
+ },
+ "22820818": {
+  "style": "stone"
+ },
+ "17504663": {
+  "style": "stone"
+ },
+ "28299284": {
+  "style": "concrete"
+ },
+ "73039005": {
+  "style": "glass"
+ },
+ "28286888": {
+  "style": "concrete"
+ },
+ "56395995": {
+  "style": "stone"
+ },
+ "56396568": {
+  "style": "terracotta"
+ },
+ "49602067": {
+  "style": "terracotta"
+ },
+ "72886446": {
+  "style": "stone"
+ },
+ "49591309": {
+  "style": "stone"
+ },
+ "72893149": {
+  "style": "brick"
+ },
+ "29998252": {
+  "style": "glass"
+ },
+ "29998257": {
+  "style": "glass"
+ },
+ "934448": {
+  "style": "newbrick"
+ },
+ "72875379": {
+  "style": "concrete",
+  "h": 11
+ },
+ "371625591": {
+  "style": "mirror"
+ },
+ "17273169": {
+  "style": "newbrick",
+  "discs_from_x": 468
+ },
+ "29997398": {
+  "style": "concrete",
+  "h": 7
+ },
+ "142149393": {
+  "style": "newbrick"
+ },
+ "22814079": {
+  "style": "stone",
+  "h": 9.5
+ },
+ "72877220": {
+  "style": "stone"
+ },
+ "883020076": {
+  "style": "glass"
+ }
+}

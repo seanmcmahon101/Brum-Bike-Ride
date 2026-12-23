@@ -1,0 +1,6 @@
+fountain               rms 0.0306 peak 0.123 {"shut":0.19,"crowd":0.48,"leaf":0,"cars":0}
+New Street             rms 0.0330 peak 0.117 {"shut":0.53,"crowd":0.45,"leaf":0.5,"cars":0}
+Peck Lane              rms 0.0309 peak 0.131 {"shut":0.92,"crowd":0.23,"leaf":0.17,"cars":0}
+cathedral lawn         rms 0.0304 peak 0.111 {"shut":0.06,"crowd":0.02,"leaf":1,"cars":0}
+Moor Street Queensway  rms 0.0310 peak 0.083 {"shut":0.39,"crowd":0,"leaf":0.33,"cars":3}
+no errors []

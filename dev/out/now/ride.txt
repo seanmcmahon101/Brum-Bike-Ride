@@ -1,0 +1,8 @@
+New Street         8.0 s top 9.5 m/s  inside 0.00 s  camera step 0.023 m  frame 13.5 ms
+steps down         8.0 s top 4.6 m/s  inside 0.00 s  camera step 0.024 m  frame 7.8 ms
+walls              6.6 s top 4.9 m/s  inside 0.00 s  camera step 0.002 m  frame 5.4 ms
+Colmore Row        6.0 s top 6.2 m/s  inside 0.00 s  camera step 0.002 m  frame 5.8 ms
+turn and brake     4.1 s top 5.2 m/s  inside 0.00 s  camera step 0.004 m  frame 5.5 ms
+edge of the map    4.0 s top 5.0 m/s  inside 0.00 s  camera step 0.005 m  frame 5.3 ms
+frame: mean 6.8 ms, 95 % 12.6 ms
+PASSED

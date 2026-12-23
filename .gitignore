@@ -1,0 +1,11 @@
+# Installed and built files: npm install, npm run build
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Test screenshots
+dev/out/**/*.jpg
+dev/out/**/*.png
+dev/out/**/*.webp

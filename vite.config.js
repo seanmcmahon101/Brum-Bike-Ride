@@ -1,0 +1,4 @@
+import { defineConfig } from 'vite';
+// With hot reload off, Vite never looks again for files that import.meta.glob found missing: read the modules that use it afresh each time.
+const freshGlobs = { name: 'fresh-globs', apply: 'serve', configureServer(s) { s.middlewares.use((q, _, next) => { if (/^\/src\/[\w/]+\.js/.test(q.url)) for (const e of Object.values(s.environments)) for (const m of e.moduleGraph.idToModuleMap.values()) if (/\/src\/(main|hud|traffic)\.js/.test(m.id || '') && q.url.split('?')[0] === m.url.split('?')[0]) e.moduleGraph.invalidateModule(m); next(); }); } };
+export default defineConfig({ base: './', plugins: [freshGlobs], server: { hmr: false, watch: { ignored: ['**/data/**', '**/.venv/**', '**/dev/out/**'] } }, build: { target: 'es2022', chunkSizeWarningLimit: 2000 } });

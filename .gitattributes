@@ -1,0 +1,4 @@
+* text=auto
+*.binz binary
+*.hdr binary
+*.tif binary

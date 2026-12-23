@@ -1,0 +1,12 @@
+ 12.8s ground 103.53251 146.16267 roads 996
+ 13.2s buildings 851 kept 830
+ 16.2s prisms 1223 {'brick': 379, 'stone': 287, 'terracotta': 87, 'concrete': 206, 'glass': 108, 'newbrick': 121, 'carpark': 23, 'discs': 1, 'library': 5, 'mirror': 4, 'rotunda': 1, 'blank': 1}
+ 19.4s surfaces road 203213 plaza 107348 grass 53728 steps 4462
+ 37.2s ground mesh 318384 vertices 435666 triangles
+ 50.7s light and surface pictures
+ 64.8s tram runs [1380, 1372, 799, 799, 459, 427, 422, 382] [(-796, 381, 292, -53), (293, -45, -792, 384), (-238, -670, 302, -99), (299, -98, -241, -667), (341, -38, 757, -66), (909, 619, 762, 335)]
+ 64.8s paint 7004 crossings 237 rails 43
+ 65.7s things {'trees': 667, 'bollard': 340, 'bench': 281, 'bin': 105, 'phone': 26, 'post': 17, 'stand': 86, 'stop': 99, 'signal': 145, 'cabinet': 117, 'statue': 19, 'lamp': 809, 'car': 274}
+ 90.9s shops 535 walls 5868 bars 405
+ 92.1s walk lines 113 streets 226 places 14
+{'buildings.json': 424, 'ground-a.png': 1162, 'ground-b.png': 3736, 'ground-c.png': 236, 'ground.bin': 7903, 'height.bin': 376, 'mask.png': 258, 'meta.json': 2, 'names.json': 42, 'things.json': 919, 'tram.json': 5}
