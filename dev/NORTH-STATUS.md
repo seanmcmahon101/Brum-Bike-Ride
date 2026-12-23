@@ -10,3 +10,5 @@ Half done, on disk:
 - Kits stopped part way: houses, big buildings, yards (`src/north/`), and the streaming (`src/north.js`, `src/north/ground.js`, `land.js`, edits in `src/`). Untested together.
 
 Not started: a scale test (`tests/scale.test.mjs`), opening the centre's edge, viaducts (`decks` rows, no kit), maps in the HUD, traffic and people, the final checks.
+
+The pavement test fails on the six trial tiles (`npm test`, "the north"): steep paving is left there, not looked into yet. src/ has uncommitted, unreviewed edits by the streaming work; "black silhouettes" were being chased when it stopped.
