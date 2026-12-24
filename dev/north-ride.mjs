@@ -4,7 +4,7 @@ const extra = process.argv[2] ?? 'north=fake', out = process.argv[3], pace = Num
 const b = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--window-size=1280,720', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
 try {
   const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('console', m => { if (m.type() === 'error') log.push(m.text().slice(0, 300)); }); p.on('pageerror', e => log.push('PAGE ' + String(e.message).slice(0, 300)));
-  await p.goto('http://localhost:5199/?go=1' + (extra ? '&' + extra : '')); await p.waitForFunction('window.__ready', { timeout: 90000 }); await new Promise(r => setTimeout(r, 1500));
+  await p.goto((process.env.BASE ?? 'http://localhost:5199/') + '?go=1' + (extra ? '&' + extra : '')); await p.waitForFunction('window.__ready && window.__whole !== false', { timeout: 90000 }); await new Promise(r => setTimeout(r, 1500));
   // the rider is carried along the way at 18 m/s (the bike itself does 17.95), through the bike's own state, so that the camera, the wheels and the ground are the real ones
   const ride = (way, secs) => p.evaluate(async (way, secs, pace) => {
     const c = window.__ctx, S = c.mods.bike.state, W = c.W, raf = () => new Promise(r => requestAnimationFrame(r)), rows = []; c.mods.bike.goTo(...way[0], 0); do await raf(); while (c.north.busy); for (let i = 0; i < 90; i++) await raf();

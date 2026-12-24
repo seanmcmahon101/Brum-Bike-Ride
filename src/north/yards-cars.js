@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeCars, CAR_TYPES, CAR_SIZE, glassMaterial } from '../cars.js';
 import { TRIM } from './yards-plan.js';
-import { once } from '../slim.js';
+import { once, breathe } from '../slim.js';
 const { sin, cos, min, max, hypot, floor, PI } = Math, NEAR = 17, MID = 62, FAR = 270;
 
 /** the shape for far away, about 70 triangles: body, cabin and wheels, with the paint taken from one spot of the sheet */
@@ -23,7 +23,7 @@ export class Cars {
     CAR_TYPES.forEach((k, i) => { const s = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; kids[i * 3].material.onBeforeCompile(s, ctx.renderer); uni.push(s.uniforms); const t = s.uniforms.tS.value; if (!sheets.has(t)) sheets.set(t, [sheets.size, s.uniforms.tM.value]); layer.push(sheets.get(t)[0]); });
     const stack = (list, col) => { const { width: w, height: h } = list[0].image, d = new Uint8Array(w * h * 4 * list.length), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); list.forEach((t, i) => { g.clearRect(0, 0, w, h); g.drawImage(t.image, 0, 0); const q = g.getImageData(0, 0, w, h).data, o = i * w * h * 4; if (t.premultiplyAlpha) for (let j = 3; j < q.length; j += 4) if (q[j] < 255) { const a = q[j] / 255; q[j - 3] *= a; q[j - 2] *= a; q[j - 1] *= a; } d.set(q, o); }); const t = once(new THREE.DataArrayTexture(d, w, h, list.length)); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (col) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return [t, d, w, h]; };
     let [tS, D, w, h] = stack([...sheets.keys()], true), [tM] = stack([...sheets.values()].map(e => e[1]), false);
-    const z = w / 1024, spot = l => { for (let y = 40 * z; y < h - 40 * z; y += 12 * z) for (let x = 40 * z; x < w - 40 * z; x += 12 * z) { let ok = true; for (const [a, b] of [[0, 0], [-24 * z, 0], [24 * z, 0], [0, -24 * z], [0, 24 * z]]) if (D[((l * h + y + b) * w + x + a) * 4 + 3] > 0) { ok = false; break; } if (ok) return [(x + .5) / w, (y + .5) / h]; } return [.5, .5]; };
+    await breathe(); const z = w / 1024, spot = l => { for (let y = 40 * z; y < h - 40 * z; y += 12 * z) for (let x = 40 * z; x < w - 40 * z; x += 12 * z) { let ok = true; for (const [a, b] of [[0, 0], [-24 * z, 0], [24 * z, 0], [0, -24 * z], [0, 24 * z]]) if (D[((l * h + y + b) * w + x + a) * 4 + 3] > 0) { ok = false; break; } if (ok) return [(x + .5) / w, (y + .5) / h]; } return [.5, .5]; };
     const base = kids[0].material, mat = new THREE.MeshPhysicalMaterial({ roughness: .42, metalness: 0, clearcoat: 1, clearcoatRoughness: .035, side: THREE.DoubleSide }), box = CAR_TYPES.map((k, i) => uni[i].uBox.value);
     mat.onBeforeCompile = (s, r) => {
       base.onBeforeCompile.call(base, s, r); const N = ctx.NW, U = s.uniforms; U.tS = { value: tS }; U.tM = { value: tM }; U.uCityB = { value: N.tex.b }; U.uCityBox = { value: new THREE.Vector4(N.meta.x0, N.meta.z0, N.meta.w, N.meta.h) }; U.uBoxes = { value: box };
@@ -31,8 +31,8 @@ export class Cars {
       s.fragmentShader = s.fragmentShader.replace('uniform sampler2D tS, tM, tN, tL; uniform vec4 uBox;', `uniform highp sampler2DArray tS, tM; uniform sampler2D tN, tL; flat varying vec2 vLay; uniform vec4 uBoxes[${box.length}];`).replace('gE = vec3(0.); gP = 0.; gM = 0.;', 'vec4 uBox = uBoxes[int(vLay.y + .5)]; gE = vec3(0.); gP = 0.; gM = 0.;').replace('texture2D(tS, vS)', 'texture(tS, vec3(vS, vLay.x))').replace('texture2D(tM, vS)', 'texture(tM, vec3(vS, vLay.x))').replace('#include <color_fragment>', '');
       if (!s.vertexShader.includes('vLay = ') || !s.fragmentShader.includes('texture(tM') || !s.fragmentShader.includes('uBoxes[int')) throw new Error('yards: the car shader in src/cars.js has changed');
     }; mat.customProgramCacheKey = () => 'yardcar';
-    const shape = CAR_TYPES.map((k, i) => [bare(kids[i * 3].geometry), bare(kids[i * 3 + 2].geometry), bare(tiny(k, spot(layer[i])))]), glass = CAR_TYPES.map((k, i) => kids[i * 3 + 1].geometry);
-    D = null;   // the shader's closure would hold on to 31 MB
+    await breathe(); const shape = CAR_TYPES.map((k, i) => [bare(kids[i * 3].geometry), bare(kids[i * 3 + 2].geometry), bare(tiny(k, spot(layer[i])))]), glass = CAR_TYPES.map((k, i) => kids[i * 3 + 1].geometry);
+    D = null; await breathe();   // the shader's closure would hold on to 31 MB
     const batch = (geos, m) => { let v = 0, i = 0; for (const g of geos) { v += g.attributes.position.count; i += g.index.count; } const b = new THREE.BatchedMesh(cap, v, i, m); b.sortObjects = false; b.frustumCulled = false; b.receiveShadow = true; group.add(b); return [b, geos.map(g => b.addGeometry(g))]; };
     const [body, bi] = batch(shape.flat(), mat), gm = glassMaterial(.52, ctx.NW), [pane, gi] = batch(glass.map(bare), gm); pane.renderOrder = 3;
     // The sun sees the simple shapes only: seven thousand triangles make no better shadow than five hundred. They are on layer 1, as the trees' are.

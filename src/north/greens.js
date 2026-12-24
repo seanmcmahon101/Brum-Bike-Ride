@@ -4,7 +4,7 @@
 // Everything about a tree is in four texels of one picture, which all three read: { x, y, z, yaw } { sx, sy, lean x, lean z } { leaf colour, density } { lod, bulge, its phase, skeleton * 16 + dark * 2 + mirrored }.
 // Which tree stands where: greens-plant.js. Skeletons: greens-grow.js. Pictures: greens-paint.js.
 import * as THREE from 'three';
-import { PHONE } from '../slim.js';
+import { PHONE, breathe } from '../slim.js';
 import { cityLight } from '../world.js';
 import { leafTexture, barkTexture } from './greens-paint.js';
 import { MODELS, grow } from './greens-grow.js';
@@ -56,14 +56,14 @@ class Grove extends THREE.BatchedMesh {
 }
 
 export async function create(ctx) {
-  const { NW: W, phone, camera } = ctx, group = new THREE.Group(), leaves = leafTexture(), bark = barkTexture(), M = MODELS.length, uTime = { value: 0 }, uEye = { value: new THREE.Vector3() }, uSun = { value: W.sunDir };
+  const { NW: W, phone, camera } = ctx, group = new THREE.Group(), leaves = leafTexture(), bark = (await breathe(), barkTexture()), M = MODELS.length, uTime = { value: 0 }, uEye = { value: new THREE.Vector3() }, uSun = { value: W.sunDir };
   const N1 = phone ? 18 : 36, N2 = N1 + 9, F1 = +ctx.q.get('treefar') || (phone ? 60 : 104), F2 = F1 + 20, bands = `const vec4 BAND = vec4(${N1}., ${N2}., ${F1}., ${F2}.);\n`;
 
   // ---- the picture with the trees
   let cap = 8192, top = 0, tree; const free = []; let X = new Float64Array(cap), Z = new Float64Array(cap), Y = new Float32Array(cap), H = new Float32Array(cap), RR = new Float32Array(cap), LOD = new Float32Array(cap), SK = new Uint8Array(cap);
   const canvas = n => { const t = new THREE.DataTexture(new Float32Array(n * 16), ROW * 4, n / ROW, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; tree = canvas(cap); const tTree = { value: tree };
 
-  const geos = []; for (let i = 0; i < M; i++) geos.push(...grow(i));
+  const geos = []; for (let i = 0; i < M; i++) { await breathe(); geos.push(...grow(i)); } await breathe();
   const grove = new Grove(geos, tree);
 
   // ---- bake: every middle model from three sides, colour and (normal, light) into two pictures with one draw call

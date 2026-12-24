@@ -24,3 +24,6 @@ export function thinStack(d, w, h, n) {
 }
 /** An array picture that is sent once and then forgotten here. */
 export const once = t => { t.onUpdate = () => { const i = t.image; t.source.data = { data: null, width: i.width, height: i.height, depth: i.depth }; t.onUpdate = null; }; return t; };
+let since = 0;
+/** For the long work of making a part while somebody is already riding: `await breathe()` between two steps lets a picture through if the last one was more than 20 ms ago, and costs nothing otherwise. */
+export const breathe = () => performance.now() - since < 20 ? null : new Promise(f => setTimeout(() => { since = performance.now(); f(); }));

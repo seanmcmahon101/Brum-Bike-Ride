@@ -4,7 +4,7 @@ const extra = process.argv[2] || '', out = process.argv[3], exe = ['C:/Program F
 const b = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--window-size=1280,720'] });
 try {
   const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('console', m => { if (m.type() === 'error') log.push(m.text().slice(0, 300)); }); p.on('pageerror', e => log.push('PAGE ' + String(e.message).slice(0, 300)));
-  await p.goto('http://localhost:5199/?go=1' + (extra ? '&' + extra : '')); await p.waitForFunction('window.__ready', { timeout: 40000 });
+  await p.goto((process.env.BASE ?? 'http://localhost:5199/') + '?go=1' + (extra ? '&' + extra : '')); await p.waitForFunction('window.__ready && window.__whole !== false', { timeout: 40000 });
   // a recorder: one row per frame
   await p.evaluate(() => { const c = window.__ctx, W = c.W, R = window.__rec = []; let last = 0; const f = t => { requestAnimationFrame(f); const { pos, heading: h, speed: v } = c.player, on = o => { const s = W.surface(pos.x + Math.sin(h) * o, pos.z - Math.cos(h) * o); return s === 0 || s === 5; }; if (last) R.push([t - last, pos.x, pos.z, h, v, c.camera.position.y, on(0) || on(.7) || on(1.05) ? 1 : 0, W.surface(pos.x, pos.z), W.ground(pos.x, pos.z)]); last = t; }; requestAnimationFrame(f); });
   const now = () => p.evaluate(() => { const c = window.__ctx.player; return { x: c.pos.x, z: c.pos.z, h: c.heading, v: c.speed, n: window.__rec.length }; }), held = new Set(), key = async (k, on) => { if (on === held.has(k)) return; on ? held.add(k) : held.delete(k); await p.keyboard[on ? 'down' : 'up'](k); }, free = async () => { for (const k of [...held]) await key(k, false); };

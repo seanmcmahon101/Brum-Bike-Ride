@@ -3,6 +3,7 @@
 // add() only writes down what is there; update() builds what comes near, nearest first and a little at a time, and gives back what is left behind.
 import * as THREE from 'three';
 import { cityLight } from '../world.js';
+import { breathe } from '../slim.js';
 import { plan, halves, neighbours, pieces, lineStyle, solids as hard, setLand, hash, rnd, mix, carOf, dealt, seedOf, CLIMB } from './yards-plan.js';
 import { stuff, Pages, buildPlot, buildLine } from './yards-mesh.js';
 import { Pool, M, padFor, signFor } from './yards-props.js';
@@ -65,7 +66,7 @@ class Wires {
 let bench = null;   // the kit made last, for demo()
 export async function create(ctx) {
   const land = (x, z) => ctx.NW.ground(x, z); setLand(land);
-  const group = new THREE.Group(), uTime = { value: 0 }, [mats, cars] = await Promise.all([stuff(ctx), Cars.make(ctx, group)]), pages = new Pages(mats), pool = new Pool(ctx, uTime, group), plates = new Plates(ctx, group), wires = new Wires(group); group.name = 'yards'; group.add(pages.mesh);
+  const group = new THREE.Group(), uTime = { value: 0 }, [mats, cars] = await Promise.all([stuff(ctx), Cars.make(ctx, group)]), pages = new Pages(mats), pool = (await breathe(), new Pool(ctx, uTime, group)), plates = (await breathe(), new Plates(ctx, group)), wires = new Wires(group); group.name = 'yards'; group.add(pages.mesh);
   // a sign without words is the name plate of a street, by its number in the north's index
   let streets = []; try { const f = await fetch(import.meta.env.BASE_URL + (ctx.q?.get('north') === 'fake' ? 'north-fake/' : 'north/') + 'index.json'); if (f.ok) streets = (await f.json()).streets ?? []; } catch { /* without the index there are no names, and then no plates */ }
   const recs = [], sets = new Map(), queue = [[], [], []], E = new Float64Array(12); let next = 1, tick = 0, lastX = 1e9, lastZ = 1e9, hurry = 0;

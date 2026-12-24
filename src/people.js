@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { cityLight } from './world.js';
 import { rng, sight, track } from './traffic.js';
+import { breathe } from './slim.js';
 
 const { sin, cos, abs, min, max, sqrt, hypot, floor, atan2, PI, sign, exp, round } = Math, D = PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 /** table lookup: rows [x, value, value, ...], eased between rows */
@@ -544,7 +545,7 @@ function dress(D, o, r, want = {}) {
 
 // ---------------------------------------------------------------- where people walk: footways cut into spots 2 m apart, each with its free width to the left and right
 const BUSYWALK = { 'Peck Lane': 1.7, 'Union Passage': .9, 'Warwick Passage': .7, 'Fore Street': .7, 'Temple Passage': .35, 'Barton Passage': .35, 'City Arcade': .5, 'Great Western Arcade': .5, 'Worcester Street': .4, 'Navigation Street': .35, 'John Bright Street': .4, 'Station Street': .35, 'Hurst Street': .4, 'Carrs Lane': .35, 'Moor Street': .35, 'Barwick Street': .28, 'Eden Place': .3, 'Livery Street': .25, 'Edmund Street': .25, 'Cornwall Street': .22, 'Margaret Street': .25, 'Swallow Street': .2, 'Brunel Street': .2, 'Martineau Square': .5, 'Temple Row West': .35, "St Philip's Place": .3, 'New Meeting Street': .25, 'Colmore Square': .3, 'Hippodrome Square': .4, 'New Street': 1, 'Corporation Street': .85, 'Victoria Square': 1, 'High Street': .9, 'Stephenson Street': .75, 'Stephenson Place': .9, 'Chamberlain Square': .6, 'Paradise Street': .55, 'Centenary Square': .5, 'Union Street': .5, 'Cherry Street': .4, 'Bull Street': .55, 'Temple Row': .35, 'Colmore Row': .34, 'Temple Street': .65, 'Cannon Street': .7, 'Lower Temple Street': .4, 'Needless Alley': 1.1, "Bennett's Hill": .4, 'Waterloo Street': .32, 'Rotunda Square': .9, 'Martineau Way': .5, 'Broad Street': .45, 'Ethel Street': .4, 'Pinfold Street': .35, 'Edgbaston Street': .5, "St Martin's Lane": .5, 'Snow Hill Queensway': .22, 'Church Street': .28, 'Newhall Street': .25, 'Hill Street': .25, 'Dale End': .3, 'Old Square': .3 };
-function footways(W, solids, tracks) {
+async function footways(W, solids, tracks) {
   const { x0, z0 } = W.meta, { w, h, d } = W.mask, G = new Uint8Array(w * h);   // 0 not for walking, 1 tight, 2 clear, 3 on the tram track
   for (let i = 0; i < d.length; i++) G[i] = d[i] === 2 || d[i] === 4 ? 2 : 0;
   for (let j = 1; j < h - 1; j++) for (let i = 1, k = j * w + 1; i < w - 1; i++, k++) if (G[k] === 2 && !(G[k - 1] && G[k + 1] && G[k - w] && G[k + w])) G[k] = 1;
@@ -553,17 +554,19 @@ function footways(W, solids, tracks) {
   for (const [x, z, r] of solids) { ring(x, z, r + .42, 1); ring(x, z, r + .05, 0); }
   const at = (x, z) => { const i = (x - x0) * 2 | 0, j = (z - z0) * 2 | 0; return i < 0 || j < 0 || i >= w || j >= h ? 0 : G[j * w + i]; };
   const line = (ax, az, bx, bz) => { const n = Math.ceil(hypot(bx - ax, bz - az) / .4); for (let k = 0; k <= n; k++) if (!at(ax + (bx - ax) * k / n, az + (bz - az) * k / n)) return false; return true; };
+  await breathe();
   // busy streets, painted into 8 m cells
   const C = 8, bw = Math.ceil(W.meta.w / C), busy = new Float32Array(bw * Math.ceil(W.meta.h / C)).fill(.13), cell = (x, z) => floor((z - z0) / C) * bw + floor((x - x0) / C), S = []; const paint = (x, z, v, R) => { for (let b = z - R; b <= z + R; b += C) for (let a = x - R; a <= x + R; a += C) { const k = cell(a, b); if (k >= 0 && k < busy.length) busy[k] = max(busy[k], v); } };
   for (const n in BUSYWALK) { for (const l of W.names.streets[n] ?? []) { const t = track(l, 0, 6); for (let i = 0; i < t.n; i++) paint(t.x[i], t.z[i], BUSYWALK[n], n.includes('Square') ? 20 : 11); } for (const p of W.names.places) if (p[0] === n) paint(p[1], p[2], BUSYWALK[n], 18); }
-  const taken = new Set(), ends = [];
+  const taken = new Set(), ends = []; await breathe();
   const chain = (t, span) => { let last = null, n = 0; const stop = () => { if (last) { last.end = true; if (n < 4) for (let k = 0; k < n; k++) S.pop(); else ends.push(S[S.length - n], last); } last = null; n = 0; };
     for (let i = 0; i < t.n; i++) { const a = max(i - 1, 0), b = min(i + 1, t.n - 1), dx = t.x[b] - t.x[a], dz = t.z[b] - t.z[a], l = hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l, r = span(t.x[i], t.z[i], nx, nz); if (!r || last && (r[0] > last.hi + .6 || r[1] < last.lo - .6)) stop(); if (!r) continue;
       const s = { id: S.length, x: t.x[i], z: t.z[i], nx, nz, lo: r[0], hi: r[1], prev: last, next: null, end: !last, side: null, w: 0 }; if (last) last.next = s; S.push(s); last = s; n++; } stop(); };
   const grow = (x, z, nx, nz, from, dir, far) => { let o = from; while (abs(o + dir * .5 - from) <= far && at(x + nx * (o + dir * .5), z + nz * (o + dir * .5)) === 2) o += dir * .5; return o; };
-  for (const p of W.things.ways) chain(track(p, 2, 2), (x, z, nx, nz) => { let c = null; for (const o of [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 3.5, -3.5]) if (at(x + nx * o, z + nz * o) === 2) { c = o; break; } if (c === null) return null; const r = [grow(x, z, nx, nz, c, -1, 7), grow(x, z, nx, nz, c, 1, 7)]; return r[1] - r[0] < .6 ? null : r; });
+  for (const p of W.things.ways) await breathe(), chain(track(p, 2, 2), (x, z, nx, nz) => { let c = null; for (const o of [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 3.5, -3.5]) if (at(x + nx * o, z + nz * o) === 2) { c = o; break; } if (c === null) return null; const r = [grow(x, z, nx, nz, c, -1, 7), grow(x, z, nx, nz, c, 1, 7)]; return r[1] - r[0] < .6 ? null : r; });
   for (const s of S) for (let o = s.lo; o <= s.hi; o += 1.5) taken.add(floor((s.x + s.nx * o) / 3) * 4096 + floor((s.z + s.nz * o) / 3));
-  for (const n in W.names.streets) if (!/Tunnel|Flyover/.test(n)) for (const l of W.names.streets[n]) { const t = track(l, 2, 2); if (t.len > 14) for (const side of [1, -1]) chain(t, (x, z, nx, nz) => { let c = null, t1 = null; for (let o = .5; o < 15; o += .5) { const k = o * side, g = at(x + nx * k, z + nz * k); if (g === 2 && at(x + nx * (k + side * .5), z + nz * (k + side * .5))) { c = k; break; } if (t1 === null && g === 1 && at(x + nx * (k + side * .5), z + nz * (k + side * .5)) === 1) t1 = k; if (!W.surface(x + nx * k, z + nz * k)) break; } if (c === null) c = t1; if (c === null || taken.has(floor((x + nx * c) / 3) * 4096 + floor((z + nz * c) / 3))) return null; const e = grow(x, z, nx, nz, c, side, 4.5); return abs(e - c) < .6 ? [min(c, c + side * .5), max(c, c + side * .5)] : [min(c, e), max(c, e)]; }); }   // a narrow footway is walked in single file
+  for (const n in W.names.streets) if (!/Tunnel|Flyover/.test(n)) for (const l of W.names.streets[n]) { await breathe(); const t = track(l, 2, 2); if (t.len > 14) for (const side of [1, -1]) chain(t, (x, z, nx, nz) => { let c = null, t1 = null; for (let o = .5; o < 15; o += .5) { const k = o * side, g = at(x + nx * k, z + nz * k); if (g === 2 && at(x + nx * (k + side * .5), z + nz * (k + side * .5))) { c = k; break; } if (t1 === null && g === 1 && at(x + nx * (k + side * .5), z + nz * (k + side * .5)) === 1) t1 = k; if (!W.surface(x + nx * k, z + nz * k)) break; } if (c === null) c = t1; if (c === null || taken.has(floor((x + nx * c) / 3) * 4096 + floor((z + nz * c) / 3))) return null; const e = grow(x, z, nx, nz, c, side, 4.5); return abs(e - c) < .6 ? [min(c, c + side * .5), max(c, c + side * .5)] : [min(c, e), max(c, e)]; }); }   // a narrow footway is walked in single file
+  await breathe();
   // ways on from each end, and side turnings along the way
   const mid = s => [s.x + s.nx * (s.lo + s.hi) / 2, s.z + s.nz * (s.lo + s.hi) / 2], B = new Map(), key = (x, z) => floor(x / 16) * 4096 + floor(z / 16); for (const s of S) { s.id = s.id; [s.mx, s.mz] = mid(s); const k = key(s.mx, s.mz); if (!B.has(k)) B.set(k, []); B.get(k).push(s); s.busy = busy[cell(s.mx, s.mz)] ?? .13; s.w = s.busy * min(1.3, .45 + (s.hi - s.lo) * .14); }
   for (const e of ends) { let best = null, bd = 20; const back = new Set(); for (let q = e, k = 0; q && k < 14; k++, q = e.prev ? q.prev : q.next) back.add(q); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const s of B.get(key(e.mx + a * 16, e.mz + b * 16)) ?? []) { if (back.has(s)) continue; const d = hypot(s.mx - e.mx, s.mz - e.mz); if (d < bd && line(e.mx, e.mz, s.mx, s.mz)) { bd = d; best = s; } } if (best) { e.on = best; best.side ??= e; } }
@@ -660,7 +663,7 @@ export async function create(ctx) {
   // every shape is one mesh, drawn once for everybody who wears it
   const mats = [{}, { HEADS: '' }, { FARAWAY: '' }].map(d => [cloth(W, U, d), cloth(W, U, d, true)]), sets = [], add1 = (g, m, name, cast) => { const ids = new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aId', ids); g.instanceCount = 0; const o = new THREE.Mesh(g, mats[m][0]); o.customDepthMaterial = mats[m][1]; o.frustumCulled = false; o.receiveShadow = true; o.castShadow = !!cast; o.name = 'people ' + name; group.add(o); const s = { o, g, ids, n: 0, all: 0 }; sets.push(s); return s; };
   const NH = { n: 44, rows: 14, f: 34, fr: 9 }, MH = { n: 11, rows: 4, f: 9, fr: 3 }, H = PARTS, SHORT = [H.crop, H.quiff, H.part, H.short, H.ring, H.afro], LONG = [H.bob, H.long, H.wavy, H.tail, H.bun, H.locs], CLOTHS = [H.hijab, H.turban, H.beanie, H.cap];
-  const suits = []; for (let w = 0; w < TOPS.length; w++) { suits.push(add1(outfit(w), 0, 'outfit ' + w)); if (w % 4 === 3) await pause(); }
+  const suits = []; for (let w = 0; w < TOPS.length; w++) { suits.push(add1(outfit(w), 0, 'outfit ' + w)); await breathe(); }
   const hf = new Flesh(); head(hf, 56, NEARROWS); hairstyles(hf, NH); await pause(); const gf = new Flesh(); gear(gf, true); const pf = new Flesh(); { const g2 = gf; void g2; }
   const heads = deal(hf, [[0, H.beard], SHORT, LONG, CLOTHS]).map((g, i) => add1(g, 1, 'heads ' + i)), pile = {}; SHORT.forEach(p => pile[p] = heads[1]); LONG.forEach(p => pile[p] = heads[2]); CLOTHS.forEach(p => pile[p] = heads[3]);
   const [GLASS, WORNBAG, HELD, BIG] = deal(gf, [[H.glasses, H.phones], [H.pack, H.tote], [H.phone, H.carrier, H.cup, H.brolly, H.stick], [H.chair, H.wheel, H.pram, H.dog, H.case]]).map((g, i) => add1(g, 0, 'gear ' + i, i === 3)); await pause();
@@ -669,7 +672,7 @@ export async function create(ctx) {
 
   const things = W.things.points, solids = []; const street = ctx.mods.street; if (street?.solid) for (const o of street.solid) solids.push([o.x, o.z, o.r]); else { for (const [x, z] of things.bollard) solids.push([x, z, .1]); for (const [x, z] of things.lamp) solids.push([x, z, .12]); for (const [x, z] of things.bin) solids.push([x, z, .3]); for (const [x, z, t] of things.bench) for (const u of [-.6, 0, .6]) solids.push([x + cos(t) * u, z - sin(t) * u, .3]); }
   for (const [x, z] of things.trees) solids.push([x, z, .25]); for (const [x, z] of things.statue) solids.push([x, z, .8]);
-  const { at, line, S, busyAt } = footways(W, solids, W.tram.runs), T = { x: 0, z: 0 };
+  const { at, line, S, busyAt } = await footways(W, solids, W.tram.runs), T = { x: 0, z: 0 };
 
   // people who belong to a place: benches, cafe chairs, stops, shop windows and spots to stand and talk
   const posts = [];                                                       // {x, z, list: [[x, z, heading, kind]]}
