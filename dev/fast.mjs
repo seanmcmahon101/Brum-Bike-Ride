@@ -1,0 +1,22 @@
+// node dev/fast.mjs [picture prefix]   Sprints with the real keys along a real road in the north: time to 40 mph, top speed, braking, height of the wheels, tiles. Exit code 1 if something is wrong. Needs the dev server.
+import puppeteer from 'puppeteer-core';
+const out = process.argv[2], bad = [], log = [], need = (ok, t) => { if (!ok) bad.push(t); }, b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const p = await b.newPage(); p.on('pageerror', e => log.push(e.message)); await p.setViewport({ width: 1280, height: 720 }); await p.goto('http://localhost:5199/?go=1&at=2300,-3900,0&only=bike,hud'); await p.waitForFunction('window.__ready', { timeout: 90000 });
+  // the straightest and flattest 700 m of the way to Sutton
+  const way = await p.evaluate(() => { const c = window.__ctx, s = c.north.spine, P = []; for (let i = 0; i + 3 < s.length; i += 2) { const L = Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]), n = Math.max(1, Math.round(L / 5)); for (let k = 0; k < n; k++) P.push([s[i] + (s[i + 2] - s[i]) * k / n, s[i + 1] + (s[i + 3] - s[i + 1]) * k / n]); }
+    let best = 0, bs = 1e9; for (let i = 0; i + 140 < P.length; i += 4) { const [a, z] = P[i]; if (c.north.centre(a, z)) continue; let t = 0; for (let k = i + 4; k + 4 < i + 140; k += 4) { const u = Math.atan2(P[k][0] - P[k - 4][0], P[k][1] - P[k - 4][1]), v = Math.atan2(P[k + 4][0] - P[k][0], P[k + 4][1] - P[k][1]); t += Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); } t += Math.abs(c.W.north.height(...P[i + 139]) - c.W.north.height(a, z)) * .05; if (t < bs) { bs = t; best = i; } } return P.slice(best, best + 140); });
+  await p.evaluate(async w => { const c = window.__ctx; c.mods.bike.goTo(...w[0], Math.atan2(w[4][0] - w[0][0], w[0][1] - w[4][1])); const raf = () => new Promise(r => requestAnimationFrame(r)); do await raf(); while (c.north.busy); for (let i = 0; i < 60; i++) await raf(); }, way);
+  if (process.argv[3] === 'chase') await p.keyboard.press('KeyV');
+  await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW');
+  // the road is followed for the rider, by turning the bike a little each frame towards a point ahead
+  const run = p.evaluate(async w => { const c = window.__ctx, S = c.mods.bike.state, raf = () => new Promise(r => requestAnimationFrame(r)); let last = await raf(), t = 0, t30 = 0, t40 = 0, top = 0, sink = 0, un = 0, hits = 0, prev = 0, frames = [];
+    while (t < 24) { const now = await raf(), dt = (now - last) / 1000; last = now; t += dt; frames.push(dt * 1000); let i = 0, d = 1e9; w.forEach((q, k) => { const e = Math.hypot(q[0] - S.x, q[1] - S.z); if (e < d) { d = e; i = k; } }); if (i > w.length - 14) break; const q = w[Math.min(w.length - 1, i + 3 + (S.v / 3 | 0))], a = Math.atan2(q[0] - S.x, S.z - q[1]), e = Math.atan2(Math.sin(a - S.h), Math.cos(a - S.h)); S.h += Math.max(-.6 * dt, Math.min(.6 * dt, e * 3 * dt));
+      const mph = S.v * 2.23694; if (prev - mph > 6) hits++; prev = mph; top = Math.max(top, mph); if (!t30 && mph > 30) t30 = t; if (!t40 && mph > 39.5) t40 = t; if (!c.north.ready(S.x, S.z)) un++; sink = Math.max(sink, c.W.ground(S.x, S.z) - S.y); }
+    frames.sort((a, b) => a - b); return { t, t30, t40, top, sink, un, hits, end: S.v * 2.23694, p95: frames[frames.length * .95 | 0], worst: frames.at(-1) }; }, way);
+  if (out) { await new Promise(r => setTimeout(r, 13000)); await p.screenshot({ path: out + 'fast.jpg', type: 'jpeg', quality: 88 }); }
+  const r = await run; console.log(JSON.stringify(r)); await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); await p.keyboard.down('KeyS');
+  const s = await p.evaluate(async () => { const S = window.__ctx.mods.bike.state, v = S.v, x = S.x, z = S.z; while (S.v > .2) await new Promise(r => requestAnimationFrame(r)); return { from: v * 2.23694, metres: Math.hypot(S.x - x, S.z - z) }; }); console.log('brakes', JSON.stringify(s));
+  need(r.top > 39.5, 'never reached 40 mph'); need(r.top < 46, 'too fast'); need(r.sink < .35, 'sinks into the road'); need(!r.un, 'rode on a tile that was not there'); need(!log.length, log.join(' | ')); const e = await p.evaluate(() => window.__ctx.errors); need(!e.length, 'errors: ' + e.slice(0, 3).join(' | '));
+} catch (e) { bad.push(String(e.stack || e)); } finally { await b.close(); }
+console.log(bad.length ? 'FAILED\n - ' + bad.join('\n - ') : 'PASSED'); process.exit(bad.length ? 1 : 0);

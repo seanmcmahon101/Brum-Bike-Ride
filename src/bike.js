@@ -1,5 +1,5 @@
 // The bike you ride: how it moves, what you see from the saddle, and the rider who casts the shadow.
-// Model units are metres in the bike's own frame: x right, y up, z backwards; the origin is on the ground under your eyes.
+// Model units are metres in the bike's own frame: x right, y up, z backwards; the origin is on the ground just in front of the rear axle.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { cityLight } from './world.js';
@@ -13,18 +13,17 @@ const V = (x, y, f) => new THREE.Vector3(x, y, -f);                       // f =
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 // ---- where things sit on the bike
-const EYE = 1.61, SADDLE = .872, WHEEL = .34, FRONT = 1.05, REAR = -.05, BB = V(0, .29, .38), CRANK = .165;
-const TILT = 70 * PI / 180, AXIS = new THREE.Vector3(0, sin(TILT), cos(TILT)), PIVOT = V(0, 1.0, .76);   // the line the bars turn about
-const SWEEP = 14 * PI / 180, GRIP_R = .0165;
-const GRIP = V(.262, 1.166, .708), GA = V(cos(SWEEP), -.035, -sin(SWEEP)).normalize(), GZ = new THREE.Vector3().crossVectors(GA, Y).normalize(), GU = new THREE.Vector3().crossVectors(GZ, GA);   // middle of the right grip; its axis outwards, back and up
+const EYE = 1.60, EYE_F = .15, SADDLE = .927, WHEEL = .336, FRONT = .94, REAR = -.05, BB = V(0, .27, .355), CRANK = .17, SEAT_F = .11, SEAT_Y = 1.03;   // SEAT: the hips
+const TILT = 73 * PI / 180, AXIS = new THREE.Vector3(0, sin(TILT), cos(TILT)), PIVOT = V(0, .93, .7114);   // the line the bars turn about
+const RISE = 28 * PI / 180, CANT = -36 * PI / 180, GRIP_R = .0165;               // the hoods point forwards and up; the hands lie on them from outside
+const GRIP = V(.207, 1.036, .905), GA = V(.05, -sin(RISE), -cos(RISE)).normalize(), GU = new THREE.Vector3(cos(CANT), 0, 0).addScaledVector(V(0, cos(RISE), -sin(RISE)), sin(CANT)).normalize(), GZ = new THREE.Vector3().crossVectors(GA, GU).normalize(); GU.crossVectors(GZ, GA);   // middle of the right hood; its axis back and down, the back of the hand outwards, and the way to the wrist
 const KIND = { plain: 0, rubber: 1, leather: 2, cloth: 3, tyre: 4, denim: 5, knit: 6, shell: 7, jeans: 8, canvas: 9, reflect: 10, news: 11 };       // 7 to 9 read their creases from the picture of folds
 const LOOKS = {
-  paint: { c: 0x0c5a68, r: .3, m: .15 }, silver: { c: 0xc9cbcc, r: .26, m: 1 }, satin: { c: 0xa9acae, r: .42, m: 1 }, dark: { c: 0x17181a, r: .42 }, matt: { c: 0x1b1c1e, r: .78 }, chrome: { c: 0xdfe2e4, r: .12, m: 1 },
+  paint: { c: 0xb81a14, r: .24, m: .1 }, carbon: { c: 0x111214, r: .28 }, tape: { c: 0x161618, r: .8 }, slick: { c: 0x1c1c1d, r: .88 }, tan: { c: 0xa8743f, r: .8 }, silver: { c: 0xc9cbcc, r: .26, m: 1 }, satin: { c: 0xa9acae, r: .42, m: 1 }, dark: { c: 0x17181a, r: .42 }, matt: { c: 0x1b1c1e, r: .78 }, chrome: { c: 0xdfe2e4, r: .12, m: 1 },
   brass: { c: 0xd9a648, r: .2, m: 1 }, rubber: { c: 0x1d1d1f, r: .85, k: KIND.rubber }, tyre: { c: 0x232324, r: .92, k: KIND.tyre }, stripe: { c: 0xb9bab6, r: .5 }, lens: { c: 0xf4f6f8, r: .1 }, red: { c: 0xb3121a, r: .22 }, cable: { c: 0x141516, r: .5 },
   jacket: { c: 0x3a5067, r: .74, k: KIND.shell }, knit: { c: 0x141a24, r: .95, k: KIND.knit }, jeans: { c: 0x23262d, r: .93, k: KIND.jeans }, reflect: { c: 0xc7ccd0, r: .34, m: .55, k: KIND.reflect }, clip: { c: 0xd8e04a, r: .5, k: KIND.reflect },
   canvas: { c: 0xb27a2c, r: .9, k: KIND.canvas }, canvas2: { c: 0xa56f27, r: .92, k: KIND.cloth }, strapL: { c: 0x2a2a2c, r: .82, k: KIND.cloth }, bottle: { c: 0x9fb6bd, r: .18, m: .2 },
-  shoe: { c: 0x6a4327, r: .5, k: KIND.cloth }, sole: { c: 0xd8d2c4, r: .8 }, sock: { c: 0x7e2f2a, r: .95, k: KIND.knit }, lace: { c: 0xe4ddcd, r: .9 }, helmet: { c: 0xe9e4d6, r: .3 }, stripeH: { c: 0xd9772b, r: .3 }, hair: { c: 0x2c2019, r: .8 }, skin: { c: 0xb98a6c, r: .6 }, saddle: { c: 0x4a2b19, r: .42 }, white: { c: 0xe6e6e2, r: .5 }, amber: { c: 0xe38416, r: .25 },
-  leather: { c: 0x6e3f22, r: .5, k: KIND.cloth }, leather2: { c: 0x7b4726, r: .46, k: KIND.cloth }, leather3: { c: 0x4c2a17, r: .5 }, news: { c: 0xd9d4c6, r: .95, k: KIND.news }, twine: { c: 0xb89a66, r: .95 }, wrap: { c: 0xb48d5f, r: .92, k: KIND.cloth }, stem: { c: 0x4f7a35, r: .6 }, leaf: { c: 0x456f33, r: .55 }, tulip: { c: 0xc8252e, r: .5 }, tulip2: { c: 0xe9a01f, r: .5 }, tulip3: { c: 0xe8dcd2, r: .5 }, cup: { c: 0x2f6f62, r: .45 }, crust: { c: 0xb87433, r: .75, k: KIND.cloth },
+  shoe: { c: 0x6a4327, r: .5, k: KIND.cloth }, sole: { c: 0xd8d2c4, r: .8 }, sock: { c: 0x7e2f2a, r: .95, k: KIND.knit }, lace: { c: 0xe4ddcd, r: .9 }, helmet: { c: 0xe9e4d6, r: .3 }, stripeH: { c: 0xd9772b, r: .3 }, hair: { c: 0x2c2019, r: .8 }, skin: { c: 0xb98a6c, r: .6 }, saddle: { c: 0x151517, r: .5 }, white: { c: 0xe6e6e2, r: .5 }, amber: { c: 0xe38416, r: .25 },
 };
 
 // ---- building geometry: everything rigid ends up in a few meshes that share one material; colour, roughness, metal and pattern live in the vertices
@@ -141,6 +140,7 @@ function handGeometry(h, left) {
   const g = new THREE.BufferGeometry(), f = left ? -1 : 1, pos = h.pos.slice(), nor = h.nor.slice(), ix = h.ix.slice(); if (left) { for (let i = 0; i < pos.length; i += 3) { pos[i] *= f; nor[i] *= f; } for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }
   const A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k)); A('position', pos, 3); A('normal', nor, 3); A('color', h.col, 3); A('aM', h.aM, 4); A('aS', h.aS, 3); A('skinIndex', h.bi, 4); A('skinWeight', h.bw, 4); g.setIndex(ix); return g;
 }
+const HOOD = (() => { const u = X.clone().addScaledVector(GA, -GA.x).normalize(), z = new THREE.Vector3().crossVectors(GA, u); return new THREE.Matrix4().makeBasis(GA, u, z).setPosition(GRIP); })(), onHood = (s, f, u) => new THREE.Vector3(s, u, -f).applyMatrix4(HOOD);   // the same axis, but upright: the levers hang straight down however the hand is turned
 const HAND = new THREE.Matrix4().makeBasis(GA, GU, GZ).setPosition(GRIP), onGrip = (s, f, u) => new THREE.Vector3(s, u, -f).applyMatrix4(HAND);   // metres along the right grip, forward, up
 
 // ---- one material for bike, hands and rider. It has its own small sharp sun shadow (fingers on the grip, cables on the basket) and sky shadow; the city's big shadow map is only asked about the buildings.
@@ -191,86 +191,86 @@ function skin(ctx, self) {
   m.customProgramCacheKey = () => 'bike' + n; return cityLight(m, ctx.W, { fade: 1e6 });
 }
 
-// ---- the bike, part by part
+// ---- the bike, part by part: a road bike with dropped bars, deep rims, disc brakes and one chain at the back
+const RIM = WHEEL - .0135 * 2;                                              // where the tyre sits
 function wheelGeometry(k, front) {
-  const R = WHEEL, w = .021, c = R - w, ring = new THREE.Matrix4().makeRotationZ(-PI / 2);
-  k.add(sheet(120, 14, (u, v) => { const a = -u * 2 * PI, b = v * 2 * PI, r = c + cos(b) * w; return [sin(b) * w, r * cos(a), r * sin(a)]; }, true, true).applyMatrix4(new THREE.Matrix4()), LOOKS.tyre);
-  { const S = k.s, n = 120 * 14, o = S.length - n * 3; for (let j = 0; j < 14; j++) for (let i = 0; i < 120; i++) { const q = o + (j * 120 + i) * 3, b = (j / 14 + .5) % 1 - .5; S[q] = i / 120 * 2 * PI * R; S[q + 1] = b * 2 * PI * w; } }   // pattern runs round the tread, 0 in the middle
-  for (const s of [-1, 1]) k.add(sheet(96, 2, (u, v) => { const a = -u * 2 * PI * s, b = (1.72 + v * .42), r = c + cos(b) * (w + .0004); return [s * sin(b) * (w + .0004), r * cos(a), r * sin(a)]; }, true, false), 'stripe');
-  k.add(turn([[c - .012, -.0115], [c - .004, -.0125], [c - .006, -.006], [c - .02, -.0045], [c - .026, 0], [c - .02, .0045], [c - .006, .006], [c - .004, .0125], [c - .012, .0115], [c - .029, .004], [c - .031, 0], [c - .029, -.004], [c - .012, -.0115]], 72), 'satin', ring);
-  const hub = front ? .036 : .03; k.add(turn([[.006, -.052], [.009, -.05], [.009, -.036], [hub, -.032], [hub + .003, -.03], [hub, -.027], [hub - .004, -.02], [hub - .004, .02], [hub, .027], [hub + .003, .03], [hub, .032], [.009, .036], [.009, .05], [.006, .052]], 24), 'satin', ring);
-  for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, s = i % 2 ? 1 : -1, b = a + (i % 4 < 2 ? 1 : -1) * .95; k.add(tube([new THREE.Vector3(s * .029, cos(b) * hub, sin(b) * hub), new THREE.Vector3(s * .003, cos(a) * (c - .026), sin(a) * (c - .026))], .0011, { seg: 1, sides: 4, dome: 0 }), 'silver'); }
-  k.add(tube([new THREE.Vector3(0, c - .028, 0), new THREE.Vector3(0, c - .066, 0)], .0032, { seg: 1, sides: 6 }), 'dark');
-  for (const a of [1.2, 1.2 + PI]) k.add(box(.006, .032, .075, .002, 1), 'amber', new THREE.Matrix4().makeRotationX(a).multiply(at(0, .2, 0)));
+  const R = WHEEL, w = .0135, c = R - w, ring = new THREE.Matrix4().makeRotationZ(-PI / 2);
+  k.add(sheet(120, 14, (u, v) => { const a = -u * 2 * PI, b = v * 2 * PI, r = c + cos(b) * w; return [sin(b) * w, r * cos(a), r * sin(a)]; }, true, true), LOOKS.slick);
+  { const S = k.s, n = 120 * 14, o = S.length - n * 3; for (let j = 0; j < 14; j++) for (let i = 0; i < 120; i++) { const q = o + (j * 120 + i) * 3, b = (j / 14 + .5) % 1 - .5; S[q] = i / 120 * 2 * PI * R; S[q + 1] = b * 2 * PI * w; } }
+  for (const s of [-1, 1]) k.add(sheet(96, 8, (u, v) => { const a = -u * 2 * PI, o = v < .5, b = 1.15 + (o ? v * 2 : 2 - v * 2) * 1.3, q = w + (o ? .0007 : -.001), r = c + cos(b) * q; return [s * sin(b) * q, r * cos(a), r * sin(a)]; }, true, true), 'tan');      // tan walls
+  k.add(turn([[RIM - .048, 0], [RIM - .046, -.004], [RIM - .030, -.0098], [RIM - .010, -.0118], [RIM + .003, -.0112], [RIM + .003, -.0085], [RIM - .004, 0], [RIM + .003, .0085], [RIM + .003, .0112], [RIM - .010, .0118], [RIM - .030, .0098], [RIM - .046, .004], [RIM - .048, 0]], 84), 'carbon', ring);
+  const hub = front ? .017 : .022; k.add(turn([[.006, -.052], [.0085, -.05], [.0085, -.036], [hub + .004, -.033], [hub + .004, -.030], [hub - .004, -.026], [hub - .005, .022], [hub + .004, .026], [hub + .004, .029], [.0085, .032], [.0085, .05], [.006, .052]], 24), 'dark', ring);
+  const n = front ? 20 : 24; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, s = i % 2 ? 1 : -1, b = a + (i % 4 < 2 ? 1 : -1) * .85; k.add(tube([new THREE.Vector3(s * .029, cos(b) * hub, sin(b) * hub), new THREE.Vector3(s * .002, cos(a) * (RIM - .044), sin(a) * (RIM - .044))], .0011, { seg: 1, sides: 4, dome: 0 }), 'dark'); }
+  k.add(tube([new THREE.Vector3(0, RIM - .045, 0), new THREE.Vector3(0, RIM - .080, 0)], .0028, { seg: 1, sides: 6 }), 'silver');
+  // brake disc on the left, with holes to look through between its two rings
+  const D = (l, look) => k.add(turn(l, 60), look, new THREE.Matrix4().makeTranslation(-.041, 0, 0).multiply(ring)); D([[.066, -.0009], [.080, -.0009], [.080, .0009], [.066, .0009], [.066, -.0009]], 'silver'); D([[.010, -.002], [.026, -.002], [.026, .002], [.010, .002]], 'dark');
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; k.add(tube([new THREE.Vector3(-.041, cos(a) * .022, sin(a) * .022), new THREE.Vector3(-.041, cos(a + .35) * .068, sin(a + .35) * .068)], .0038, { seg: 1, sides: 6, flat: .4, up: X, dome: 0 }), 'silver'); }
+  if (!front) for (let i = 0; i < 9; i++) { const r = .052 - i * .0036, x = .024 + i * .0026, P = []; for (let q = 0; q <= 1; q++) P.push([r - .010, q * .0013], [r, q * .0013]); k.add(turn([P[0], P[1], P[3], P[2], P[0]], 26), i % 2 ? 'satin' : 'silver', new THREE.Matrix4().makeTranslation(x, 0, 0).multiply(ring)); }   // sprockets, the big one inside
 }
-/** A mudguard: a thin curved shell round the wheel from angle a0 to a1 (0 = top, positive = forward). */
-function guard(R, a0, a1, w, look, k, y, f) {
-  const P = []; for (let i = 0; i <= 10; i++) { const t = i / 10 * 2 - 1; P.push([t * w, R - .012 * t * t - .006 * t ** 6]); } for (let i = 10; i >= 0; i--) { const t = i / 10 * 2 - 1; P.push([t * (w - .0015), R - .002 - .012 * t * t - .006 * t ** 6]); }
-  k.add(sheet(P.length, 48, (u, v) => { const [x, r] = P[Math.round(u * P.length) % P.length], a = mix(a0, a1, v), e = 1 - .35 * step01(.95, 1, abs(v * 2 - 1)); return [-x * e, y + r * cos(a), -(f + r * sin(a))]; }, true, false), look);
-}
+const BAR = V(0, .985, .80);                                                 // the middle of the bars, where the stem holds them
+/** The bars on the right: flat top, ramp, hook and drop. */
+const DROP = [V(.10, .986, .800), V(.150, .987, .802), V(.186, .990, .815), V(.202, 1.000, .846), V(.207, .990, .880), V(.210, .960, .899), V(.213, .920, .893), V(.216, .888, .862), V(.219, .872, .815), V(.221, .868, .755)];
 function steering(k) {
-  // bars, polished; grips; brake perches; the clamp and stem
-  const half = [V(.03, 1.135, .755), V(.055, 1.1365, .755), V(.09, 1.1465, .7535), V(.12, 1.1605, .7475), onGrip(-.12, 0, 0), onGrip(-.05, 0, 0), onGrip(.066, 0, 0)];
-  k.both(tube(half, t => .0111 + .0016 * step01(.18, .02, t), { seg: 40, sides: 16 }), 'silver').add(tube([V(-.05, 1.135, .755), V(.05, 1.135, .755)], .0128, { seg: 2, sides: 18 }), 'silver');
-  const G = q => HAND.clone().multiply(new THREE.Matrix4().makeRotationZ(-PI / 2)).multiply(new THREE.Matrix4().makeTranslation(0, q, 0));     // lathe axis along the grip, outwards
-  const prof = [[.0113, -.067], [.0195, -.067], [.0203, -.0655], [.0203, -.063], [.0195, -.0615], [GRIP_R, -.0605]]; for (let i = 1; i < 5; i++) prof.push([GRIP_R, -.0605 + i * .0245]); prof.push([GRIP_R, .062], [.0188, .063], [.0192, .0655], [.018, .0685], [.012, .07], [0, .0705]);
+  // bars: bare in the middle, then wound with tape
+  k.add(tube([V(-.105, .986, .80), V(-.03, .985, .80), V(.03, .985, .80), V(.105, .986, .80)], t => .0118 + .0041 * step01(.30, .22, abs(t - .5)), { seg: 30, sides: 18 }), 'matt');
+  k.both(tube(DROP, .0147, { seg: 110, sides: 14, bump: (s, a) => .0009 * abs(sin((s / .021 + a / 2 / PI) * PI)) ** .4 }), 'tape'); k.both(turn([[.0162, 0], [.0162, .004], [.012, .007], [0, .008]], 18), 'satin', along(V(.221, .868, .754), V(.03, -.01, -1))); k.both(turn([[.0128, -.005], [.0163, -.005], [.0163, .005], [.0128, .005]], 18), 'dark', along(V(.104, .986, .80), X));
+  const G = q => HAND.clone().multiply(new THREE.Matrix4().makeRotationZ(-PI / 2)).multiply(new THREE.Matrix4().makeTranslation(0, q, 0));     // lathe axis along the hood, backwards
+  // hoods: what the hands hold. Straight and round under the palm, a horn in front, running out into the bar behind
+  const prof = [[0, -.0935], [.008, -.0925], [.0145, -.088], [.0178, -.080], [.0182, -.072], [.0174, -.065], [GRIP_R, -.058]]; for (let i = 1; i < 6; i++) prof.push([GRIP_R, -.058 + i * .022]); prof.push([.0172, .062], [.0172, .070], [.015, .078], [0, .080]);
   { const g = turn(prof, 28), P = g.attributes.position, s = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { s[i * 3] = P.getY(i); s[i * 3 + 1] = atan2(P.getZ(i), P.getX(i)) * GRIP_R; } g.setAttribute('aS', new THREE.BufferAttribute(s, 3)); k.both(g, 'rubber', G(0)); }
-  for (const s of [1, -1]) {
-    const M = s > 0 ? new THREE.Matrix4() : new THREE.Matrix4().makeScale(-1, 1, 1), g = (a, f, u) => onGrip(a, f, u), A = (geo, look, m = new THREE.Matrix4()) => k.add(geo, look, M.clone().multiply(m));
-    A(turn([[.0112, -.008], [.0165, -.008], [.0172, -.0065], [.0172, .0065], [.0165, .008], [.0112, .008]], 24), 'dark', G(-.124));                     // brake clamp and its arm to the lever
-    A(tube([g(-.124, .008, -.002), g(-.122, .022, -.002), g(-.112, .031, -.002)], t => mix(.0085, .0095, t), { flat: .8, up: GU, seg: 8 }), 'dark'); A(tube([g(-.112, .031, -.010), g(-.112, .031, .008)], .0062, { seg: 1, sides: 12 }), 'satin'); A(tube([g(-.112, .031, .0075), g(-.112, .031, .0115)], .0038, { seg: 1, sides: 6, dome: .2 }), 'silver');
-    A(tube([g(-.128, .017, -.002), g(-.148, .022, -.001)], .0055, { seg: 2, sides: 10, dome: .2 }), 'silver');                                          // cable adjuster
-    if (s > 0) {                                                                                                                                        // twist shifter with its little numbers
-      A(turn([[.0112, -.019], [.0185, -.019], [.0196, -.017], [.0196, -.002], [.0182, 0], [.0182, .017], [.0172, .019], [.0112, .019]], 28), 'dark', G(-.089)); for (let i = 0; i < 18; i++) { const a = i / 18 * 2 * PI; A(new THREE.BoxGeometry(.015, .0022, .0026), 'matt', HAND.clone().multiply(new THREE.Matrix4().makeTranslation(-.0805, cos(a) * .0184, sin(a) * .0184)).multiply(new THREE.Matrix4().makeRotationX(a))); }
-      for (let i = 0; i < 3; i++) { const a = .62 + (i - 1) * .34; A(box(.0075, .0008, .0016, .0003, 1), i ? 'white' : 'amber', HAND.clone().multiply(new THREE.Matrix4().makeTranslation(-.0985, cos(a) * .0197, sin(a) * .0197)).multiply(new THREE.Matrix4().makeRotationX(a))); }
-    }
-  }
-  // housings: right brake to the front wheel, left brake and gears to the frame
-  const o = (s, a, f, u) => { const p = onGrip(a, f, u); p.x *= s; return p; }, c = (pts, r = .0026) => k.add(tube(pts, r, { seg: 32, sides: 6 }), 'cable');
-  c([o(1, -.145, .022, -.001), o(1, -.185, .05, .012), V(.052, 1.135, .872), V(.012, 1.04, .90), V(-.012, .90, .885), V(-.02, .765, .892)]); c([o(-1, -.145, .022, -.001), o(-1, -.19, .055, .014), V(-.03, 1.128, .868), V(.016, 1.035, .86), V(.03, .95, .81)]); c([o(1, -.106, -.012, -.012), o(1, -.15, .012, -.026), V(.07, 1.085, .81), V(.024, 1.0, .825), V(.032, .92, .80)], .0024);
-  k.add(tube([V(0, .97, .771), V(0, 1.06, .738), V(0, 1.092, .7265)], .0145, { seg: 8, sides: 20 }), 'silver').add(tube([V(0, 1.088, .722), V(0, 1.112, .728), V(0, 1.132, .752)], t => mix(.0165, .0175, t), { seg: 14, sides: 20, flat: .92 }), 'silver');
-  k.add(turn([[0, -.026], [.019, -.026], [.0212, -.024], [.0212, .024], [.019, .026], [0, .026]], 28), 'silver', along(V(0, 1.135, .755), X)); for (const x of [-.016, .016]) for (const u of [-.013, .013]) k.add(turn([[0, 0], [.0042, 0], [.0042, .0035], [.003, .0045], [0, .0045]], 10), 'dark', along(V(x, 1.135 + u, .755 + .0165), V(0, 0, 1)));
-  k.add(turn([[.0135, 0], [.021, .001], [.0225, .006], [.0225, .013], [.019, .017], [.0148, .019]], 24), 'satin', along(V(0, 1.004, .7585), AXIS));
-  // fork, lamp, mudguard with its stays
-  k.add(tube([V(-.05, .722, .868), V(-.03, .748, .853), V(0, .756, .85), V(.03, .748, .853), V(.05, .722, .868)], .0165, { seg: 20, sides: 14 }), 'paint'); k.both(tube([V(.05, .73, .864), V(.054, .6, .912), V(.054, .45, .975), V(.053, .345, FRONT)], t => mix(.0155, .0095, t), { seg: 16, sides: 12 }), 'paint'); k.both(turn([[0, 0], [.0095, 0], [.0095, .006], [.006, .010], [0, .0105]], 12), 'silver', along(V(.056, WHEEL, FRONT), X));
-  guard(.371, -1.75, .62, .031, LOOKS.paint, k, WHEEL, FRONT); for (const s of [1, -1]) for (const a of [-1.45, .5]) k.add(tube([V(s * .05, WHEEL + .004, FRONT), V(s * .036, WHEEL + .36 * cos(a), FRONT + .36 * sin(a))], .0021, { seg: 1, sides: 6 }), 'silver');
-  // the carrier: a tray of round steel bars with a wooden-free, plain hire-bike look
-  const hoop = (y, x, f0, f1, r, look) => { const e = .035, P = []; for (const [cx, cf, a] of [[x - e, f1 - e, 0], [x - e, f0 + e, 1], [-x + e, f0 + e, 2], [-x + e, f1 - e, 3]]) for (let i = 0; i <= 3; i++) { const q = PI / 2 * (1 - a) - i / 3 * PI / 2; P.push(V(cx + cos(q) * e, y, cf + sin(q) * e)); } P.push(P[0].clone()); k.add(tube(P, r, { seg: 80, sides: 7, dome: 0 }), look); };
-  hoop(.80, .155, .965, 1.33, .0058, 'matt'); hoop(.90, .175, .945, 1.36, .0062, 'matt'); for (const x of [-.115, -.077, -.038, 0, .038, .077, .115]) k.add(tube([V(x, .80, .967), V(x, .80, 1.328)], .0034, { seg: 1, sides: 7, dome: 0 }), 'matt');
-  for (const s of [-1, 1]) for (const f of [1.0, 1.10, 1.20, 1.295]) k.add(tube([V(s * .155, .80, f), V(s * .175, .90, f + (f - 1.15) * .06)], .0034, { seg: 1, sides: 7, dome: 0 }), 'matt'); for (const x of [-.10, -.05, 0, .05, .10]) for (const [a, b] of [[1.33, 1.36], [.965, .945]]) k.add(tube([V(x, .80, a), V(x * 1.1, .90, b)], .0034, { seg: 1, sides: 7, dome: 0 }), 'matt');
-  k.both(tube([V(.115, .80, 1.12), V(.072, .62, 1.08), V(.058, WHEEL + .02, FRONT)], .0052, { seg: 12, sides: 8 }), 'matt'); k.add(tube([V(0, .80, .98), V(0, .785, .91), V(0, .775, .872)], .009, { seg: 8, sides: 10, flat: .5 }), 'matt');
-  k.add(turn([[0, -.034], [.016, -.032], [.026, -.02], [.030, 0], [.031, .010], [.0285, .012]], 24), 'dark', along(V(0, .835, 1.385), V(0, -.06, 1))).add(turn([[.0285, 0], [.02, .004], [0, .006]], 24), 'lens', along(V(0, .8343, 1.397), V(0, -.06, 1))); k.add(tube([V(0, .835, 1.37), V(0, .80, 1.335)], .006, { seg: 1, sides: 8 }), 'dark');
-  // case of the speedometer, on two short arms
-  const D = DISPLAY; k.add(box(.094, .066, .017, .007, 4), 'dark', D).add(box(.082, .054, .0012, .0006, 1), { c: 0x050607, r: .16 }, D.clone().multiply(at(0, 0, -.0086))); for (const s of [-1, 1]) { k.add(tube([V(s * .038, 1.139, .756), V(s * .036, 1.158, .757), V(s * .03, 1.169, .757)], .0052, { seg: 6, sides: 10, flat: .6 }), 'dark'); k.add(turn([[.0122, -.005], [.0165, -.0045], [.0165, .0045], [.0122, .005]], 18), 'dark', along(V(s * .038, 1.135, .755), X)); }
-  for (const s of [-1, 1]) k.add(box(.013, .0045, .004, .0015, 2), 'matt', D.clone().multiply(at(s * .022, -.0297, -.0088)));
-  // the bell: a brass dome over a black foot; its little hammer is a part of its own
+  k.both(tube([onHood(-.070, .004, 0), onHood(-.071, .022, 0)], .0115, { seg: 3, sides: 14 }), 'dark'); k.both(tube([onHood(-.072, .020, -.012), onHood(-.072, .020, .012)], .0042, { seg: 1, sides: 10 }), 'satin');      // where the levers turn
+  // stem, spacers, top cap
+  k.add(tube([V(0, .950, .706), V(0, .966, .745), V(0, .985, .787)], t => mix(.0185, .0165, t), { seg: 10, sides: 20, dome: .2 }), 'matt').add(turn([[0, -.024], [.0205, -.024], [.0222, -.021], [.0222, .021], [.0205, .024], [0, .024]], 26), 'matt', along(BAR, X)); for (const x of [-.015, .015]) for (const u of [-.013, .013]) k.add(turn([[0, 0], [.0036, 0], [.0036, .003], [0, .0038]], 10), 'silver', along(V(x, .985 + u, .8205), V(0, 0, 1)));
+  const S = (f, r, a, b, look) => k.add(turn([[0, a], [r - .001, a], [r, a + .001], [r, b - .001], [r - .001, b], [0, b]], 26), look, along(V(0, PIVOT.y, -PIVOT.z), AXIS).multiply(new THREE.Matrix4().makeTranslation(0, f, 0))); S(0, .0205, .001, .0045, 'satin'); S(0, .0195, .0055, .0100, 'matt'); S(0, .0205, -.008, .021, 'matt'); S(.021, .0200, .020, .026, 'satin');
+  // fork: a crown under the head tube and two flat blades that sweep forwards, with the brake on the left one
+  k.add(tube([V(-.040, .692, .796), V(-.024, .708, .785), V(0, .713, .781), V(.024, .708, .785), V(.040, .692, .796)], .0185, { seg: 20, sides: 14 }), 'carbon');
+  k.both(tube([V(.040, .695, .794), V(.047, .60, .824), V(.051, .47, .870), V(.052, WHEEL + .006, FRONT - .002)], t => mix(.0205, .0110, t), { seg: 22, sides: 14, flat: .52, up: X }), 'carbon'); k.both(tube([V(.0465, .604, .823), V(.0505, .50, .8595)], .0170, { seg: 6, sides: 12, flat: .66, up: X }), 'paint'); k.both(turn([[0, 0], [.0085, 0], [.0085, .005], [.005, .008], [0, .0085]], 12), 'silver', along(V(.054, WHEEL, FRONT), X));
+  k.add(box(.022, .052, .030, .006, 3), 'dark', at(-.043, WHEEL + .070, FRONT - .052, .35));
+  // the computer sits out in front of the bars on an arm
+  const D = DISPLAY; k.add(box(.094, .066, .013, .006, 4), 'dark', D).add(box(.082, .054, .0012, .0006, 1), { c: 0x050607, r: .16 }, D.clone().multiply(at(0, 0, -.0066))); k.add(tube([V(.026, .985, .80), V(.024, .996, .835), V(.010, 1.006, .868), V(0, 1.014, .882)], .0062, { seg: 14, sides: 10, flat: .7 }), 'dark');
+  for (const s of [-1, 1]) k.add(box(.013, .0045, .004, .0015, 2), 'matt', D.clone().multiply(at(s * .022, -.0297, -.0068)));
+  // the bell: a small brass dome on the bars; its little hammer is a part of its own
   const f = BELL.clone(); k.add(turn([[0, -.0235], [.011, -.023], [.012, -.018], [.0085, -.014], [.0085, -.004], [0, -.003]], 20), 'dark', f); const dome = [[.0245, -.0075], [.0258, -.0078], [.0262, -.0066], [.0256, -.0052], [.0250, -.0020]]; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI / 2; dome.push([.0248 * cos(a) ** .85, -.001 + .0168 * sin(a) ** 1.1]); } k.add(turn(dome, 48), 'brass', f);
-  k.add(turn([[0, .0155], [.0052, .0156], [.0056, .0172], [.0046, .0192], [.002, .0202], [0, .0204]], 16), 'brass', f); k.add(turn([[.0112, -.0055], [.0158, -.0052], [.0158, .0052], [.0112, .0055]], 22), 'dark', new THREE.Matrix4().makeScale(-1, 1, 1).multiply(G(-.098)));
+  k.add(turn([[0, .0155], [.0052, .0156], [.0056, .0172], [.0046, .0192], [.002, .0202], [0, .0204]], 16), 'brass', f);
 }
-const DISPLAY = at(0, 1.181, .762, -48 * PI / 180);                          // its face (local +z) looks up at the rider
-const BELL = (() => { const p = onGrip(-.098, .006, .037), n = new THREE.Vector3(0, .93, .30).normalize(); p.x *= -1; return along(p, n); })();
-/** Chainring, with holes to look through, and its bolts. */
-function chainring(k) { k.add(turn([[.074, .0], [.080, .0], [.086, .001], [.086, .003], [.080, .004], [.074, .004], [.074, 0]], 44), 'satin', along(new THREE.Vector3(.0445, 0, 0), X)); for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI; k.add(tube([new THREE.Vector3(.0465, 0, 0), new THREE.Vector3(.0465, cos(a) * .077, sin(a) * .077)], t => mix(.011, .0065, t), { seg: 3, sides: 8, flat: .35, up: X }), 'satin'); k.add(turn([[0, 0], [.004, 0], [.004, .003], [0, .0035]], 8), 'silver', along(new THREE.Vector3(.049, cos(a) * .074, sin(a) * .074), X)); } }
+const DISPLAY = at(0, 1.022, .888, -46 * PI / 180);                          // its face (local +z) looks up at the rider
+const BELL = along(V(-.066, 1.026, .797), new THREE.Vector3(0, .95, .28));
+/** Two chainrings, the spider between them and the bolts. */
+function chainring(k) {
+  const T = (r, x, look) => { const P = []; for (let i = 0; i <= 88; i++) P.push(i); k.add(sheet(176, 4, (u, v) => { const a = u * 2 * PI, t = r + (u * 88 % 1 < .5 ? .0022 : -.0022), q = [[r - .013, 0], [t, 0], [t, .0022], [r - .013, .0022], [r - .013, 0]][Math.round(v * 4)]; return [x + q[1], cos(a) * q[0], sin(a) * q[0]]; }, true, false), look); }; T(.103, .0445, 'dark'); T(.075, .0375, 'satin');
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 2 * PI + .5; k.add(tube([new THREE.Vector3(.0475, 0, 0), new THREE.Vector3(.0465, cos(a) * .093, sin(a) * .093)], t => mix(.017, .0085, t), { seg: 3, sides: 8, flat: .35, up: X }), 'dark'); k.add(turn([[0, 0], [.004, 0], [.004, .003], [0, .0035]], 8), 'silver', along(new THREE.Vector3(.048, cos(a) * .090, sin(a) * .090), X)); }
+}
 function frame(k) {
-  k.add(tube([V(0, .775, .842), V(0, 1.0, .760)], .0235, { seg: 2, sides: 20, dome: .15 }), 'paint'); for (const [y, e] of [[.772, -1], [1.0, 1]]) k.add(turn([[0, 0], [.0255, 0], [.0262, .003], [.0255, .010], [.018, .012]], 22), 'satin', along(V(0, y, .7600 + (1 - y) / 2.747), AXIS.clone().multiplyScalar(e)));
-  k.add(tube([V(0, .885, .80), V(0, .75, .755), V(0, .54, .64), V(0, .37, .49), BB], t => mix(.027, .031, t), { seg: 40, sides: 18, flat: .85, up: X }), 'paint').add(tube([BB, V(0, .56, .235), V(0, .775, .127)], .0185, { seg: 10, sides: 16 }), 'paint').add(tube([V(0, .75, .139), V(0, .845, .093)], .0135, { seg: 2, sides: 14 }), 'silver');
-  k.add(tube([V(0, .52, .635), V(0, .50, .45), V(0, .52, .262)], .0135, { seg: 20, sides: 12 }), 'paint'); k.both(tube([V(.03, .29, .37), V(.052, .30, .2), V(.062, WHEEL, REAR)], .0105, { seg: 14, sides: 10 }), 'paint').both(tube([V(.02, .74, .145), V(.05, .62, .06), V(.062, WHEEL, REAR)], .0085, { seg: 14, sides: 10 }), 'paint');
-  k.add(turn([[0, -.036], [.022, -.036], [.024, -.032], [.024, .032], [.022, .036], [0, .036]], 20), 'satin', along(BB, X)); guard(.371, -2.05, .75, .031, LOOKS.paint, k, WHEEL, REAR); k.both(tube([V(.056, WHEEL, REAR), V(.034, WHEEL + .1, REAR - .355)], .0022, { seg: 1, sides: 6 }), 'silver');
-  k.add(sheet(64, 8, (u, v) => { const a = u * 2 * PI, q = cos(a) > 0 ? .115 : .062, f = cos(a) > 0 ? .38 : REAR, r = q * min(1, sin(v * PI) * 1.6 + (v > .5 ? .72 : 0)); return [.058 + v * .024, mix(.29, WHEEL, cos(a) > 0 ? 0 : 1) + sin(a) * r, -(f + cos(a) * r)]; }, true, false), 'dark');   // chain case
-  k.add(sheet(28, 18, (u, v) => { const a = u * 2 * PI, t = v, w = mix(.082, .017, step01(.12, .72, t)) * min(1, sqrt(max(0, sin(min(t * 7, 1) * PI / 2))) + .02) * min(1, sqrt(max(0, (1 - t) * 14)) + .02), h = .032 * min(1, (1 - t) * 9 + .15), s = sin(a), y = s > 0 ? s ** .8 * .018 : -((-s) ** .7) * h; return [cos(a) * w * (s < 0 ? .93 : 1), SADDLE + y + .012 * (t - .5) ** 2 * 4, -(-.09 + t * .27)]; }, true, false), 'saddle');
-  k.add(box(.05, .034, .022, .007, 3), 'red', at(0, WHEEL + .235, REAR - .312, -.65)); k.add(tube([V(-.05, .31, .1), V(-.11, .05, .03)], .008, { seg: 1, sides: 8 }), 'dark');
+  const HB = V(0, .722, .775), HT = V(0, .930, .7114), ST = V(0, .850, .178);
+  // head tube with its bearings; the fat down tube, the seat tube and the slightly sloping top tube
+  k.add(tube([HB, HT], t => mix(.0265, .0225, t), { seg: 6, sides: 22, dome: .1 }), 'paint'); for (const [p, r, e] of [[HB, .0280, -1], [HT, .0238, 1]]) k.add(turn([[0, 0], [r, 0], [r, .004], [r - .003, .006], [0, .006]], 22), 'matt', along(p, AXIS.clone().multiplyScalar(e)));
+  k.add(tube([V(0, .752, .762), BB], t => mix(.0255, .0290, t), { seg: 10, sides: 20, flat: .86, up: X }), 'paint').add(tube([BB, ST], t => mix(.0215, .0160, t), { seg: 8, sides: 18 }), 'paint').add(tube([V(0, .896, .718), V(0, .872, .46), V(0, .826, .188)], t => mix(.0200, .0150, t), { seg: 14, sides: 18, flat: 1.1, up: X }), 'paint');
+  for (const [a, b] of [[.30, .33], [.345, .355]]) { const A = V(0, .752, .762), p = t => A.clone().lerp(BB, t); k.add(tube([p(a), p(b)], .0300, { seg: 1, sides: 20, flat: .86, up: X, dome: .02 }), 'white'); }   // two bands round the down tube
+  // stays, thin, and the seat post
+  k.both(tube([V(.022, .272, .33), V(.040, .288, .22), V(.055, WHEEL, REAR)], t => mix(.0125, .0085, t), { seg: 14, sides: 10 }), 'paint').both(tube([V(.010, .748, .212), V(.034, .640, .135), V(.055, WHEEL, REAR)], t => mix(.0085, .0065, t), { seg: 14, sides: 10 }), 'paint');
+  k.add(turn([[0, -.035], [.021, -.035], [.0235, -.031], [.0235, .031], [.021, .035], [0, .035]], 20), 'paint', along(BB, X)); k.add(turn([[.016, -.006], [.0195, -.006], [.0195, .006], [.016, .006]], 20), 'matt', along(ST, V(0, .58, -.177))); k.add(tube([V(0, .83, .184), V(0, .902, .162)], .0136, { seg: 2, sides: 16 }), 'carbon').add(box(.040, .016, .046, .005, 2), 'dark', at(0, .904, .168)); k.both(tube([V(.022, .912, .09), V(.022, .906, .14), V(.022, .906, .21), V(.016, .914, .27)], .0034, { seg: 10, sides: 7 }), 'silver');
+  // the chain: out to the smallest sprocket but two, round the two little wheels of the derailleur
+  const cy = WHEEL + .034, C = (a, b) => k.add(tube([a, b], .0034, { seg: 1, sides: 6, flat: .8 }), 'satin'), J = V(.044, WHEEL - .068, REAR + .012), T = V(.044, WHEEL - .128, REAR + .040); C(V(.0455, BB.y + .102, -BB.z), V(.042, cy, REAR)); C(V(.0455, BB.y - .102, -BB.z), V(.044, T.y - .013, -T.z)); C(V(.044, J.y, -J.z - .013), V(.043, WHEEL - .01, REAR - .034)); C(V(.044, J.y, -J.z + .013), V(.044, T.y + .004, -T.z - .013));
+  for (const p of [J, T]) k.add(turn([[0, -.0025], [.0135, -.0025], [.0135, .0025], [0, .0025]], 14), 'dark', along(p, X)); k.add(tube([J.clone().setX(.052), T.clone().setX(.052)], .0085, { seg: 1, sides: 10, flat: .35, up: X }), 'matt').add(tube([V(.056, WHEEL - .012, REAR - .008), V(.062, WHEEL - .040, REAR - .004), V(.056, J.y, -J.z)], .0105, { seg: 8, sides: 10 }), 'dark');
+  k.both(turn([[0, 0], [.0085, 0], [.0085, .005], [.005, .008], [0, .0085]], 12), 'silver', along(V(.056, WHEEL, REAR), X)); k.add(box(.022, .030, .050, .006, 3), 'dark', at(-.043, WHEEL + .012, REAR + .082, .1));      // rear brake
+  // a bottle in its cage on the down tube
+  { const A = V(0, .752, .762), d = BB.clone().sub(A).normalize(), n = new THREE.Vector3(0, -d.z, d.y).multiplyScalar(d.z > 0 ? 1 : -1); if (n.y < 0) n.negate(); const p = A.clone().addScaledVector(d, .37).addScaledVector(n, .066), M = along(p, d.clone().negate()); k.add(turn([[0, 0], [.034, 0], [.0365, .004], [.0365, .075], [.0335, .083], [.0335, .092], [.0365, .100], [.0365, .140], [.030, .152], [.018, .156]], 26), 'bottle', M).add(turn([[.0185, .152], [.0185, .164], [.010, .168], [.009, .180], [0, .181]], 18), 'dark', M);
+    for (const y of [.020, .070]) k.add(new THREE.TorusGeometry(.0385, .0024, 6, 26), 'matt', M.clone().multiply(new THREE.Matrix4().makeRotationX(PI / 2).setPosition(0, y, 0))); for (const s of [-1, 1]) k.add(tube([p.clone().addScaledVector(n, -.026).add(new THREE.Vector3(s * .028, 0, 0)), p.clone().addScaledVector(n, -.026).addScaledVector(d, -.12).add(new THREE.Vector3(s * .028, 0, 0))], .0024, { seg: 1, sides: 6 }), 'matt'); }
+  // a slim saddle with a long nose, and a small red lamp under it
+  k.add(sheet(28, 20, (u, v) => { const a = u * 2 * PI, t = v, w = mix(.069, .0165, step01(.14, .66, t)) * min(1, sqrt(max(0, sin(min(t * 7, 1) * PI / 2))) + .02) * min(1, sqrt(max(0, (1 - t) * 16)) + .02), h = .020 * min(1, (1 - t) * 9 + .15), s = sin(a), y = s > 0 ? s ** .8 * .013 : -((-s) ** .7) * h; return [cos(a) * w * (s < 0 ? .93 : 1), SADDLE + y + .010 * (t - .5) ** 2 * 4, -(SEAT_F - .050 + t * .272)]; }, true, false), 'saddle');
+  k.add(box(.026, .042, .018, .006, 3), 'red', at(0, .868, .152, -.29));
 }
-const LEVER = (() => { const o = onGrip(-.112, .031, 0); return new THREE.Matrix4().makeBasis(GA, GU, GZ).setPosition(o); })();           // pivot of the right brake lever
-const leverKit = () => new Kit().add(tube([new THREE.Vector3(-.002, 0, .002), new THREE.Vector3(.014, .001, -.014), new THREE.Vector3(.036, .0035, -.028), new THREE.Vector3(.070, .005, -.0345), new THREE.Vector3(.100, .0045, -.035), new THREE.Vector3(.120, .003, -.039)], t => mix(.0082, .0066, step01(0, .4, t)) + .0014 * step01(.88, .97, t), { seg: 40, sides: 14, flat: .62, up: Y, dome: .9 }), 'silver');
+const LEVER = new THREE.Matrix4().multiplyMatrices(HOOD, new THREE.Matrix4().makeTranslation(-.071, 0, -.020));            // pivot of the right brake lever
+const leverKit = () => new Kit().add(tube([new THREE.Vector3(-.004, 0, -.002), new THREE.Vector3(.016, 0, -.024), new THREE.Vector3(.040, 0, -.047), new THREE.Vector3(.066, 0, -.078), new THREE.Vector3(.084, .002, -.105), new THREE.Vector3(.098, .006, -.118)], t => mix(.0088, .0068, step01(0, .4, t)) + .0016 * step01(.80, .97, t), { seg: 40, sides: 14, flat: .5, up: Y, dome: .9 }), 'carbon');
 
 // ---- the rider, modelled sitting on this bike in the middle of a pedal stroke, so that the bones only ever have to bend the skin a little
-const L1 = .300, L2 = .282, T1 = .44, T2 = .43, SEAT = V(0, .975, -.045);
+const L1 = .300, L2 = .282, T1 = .44, T2 = .43, SEAT = V(0, SEAT_Y, SEAT_F);
 /** The spine: how far the body has bowed forward at a height y of an upright figure (hips at .925, shoulders at 1.405). Gives [y, forward, angle]. */
-const SPINE = (() => { const n = 200, o = []; let y = .975, f = -.045; const th = h => h < 0 ? .10 : .10 + .24 * step01(0, .17, h) + .15 * step01(.16, .42, h) - .30 * step01(.44, .60, h); for (let i = 0; i <= n; i++) { const h = i / n * .70; o.push([y, f, th(h)]); y += cos(th(h)) * .70 / n; f += sin(th(h)) * .70 / n; } return h => { if (h <= 0) { const [a, b, c] = o[0]; return [a + h * cos(c), b + h * sin(c), c]; } const q = min(h / .70, .9999) * n, i = floor(q), t = q - i, A = o[i], B = o[i + 1]; return [mix(A[0], B[0], t), mix(A[1], B[1], t), mix(A[2], B[2], t)]; }; })();
+const SPINE = (() => { const n = 200, o = []; let y = SEAT_Y, f = SEAT_F; const th = h => h < 0 ? .34 : .34 + .28 * step01(0, .17, h) + .14 * step01(.16, .42, h) - .52 * step01(.42, .60, h); for (let i = 0; i <= n; i++) { const h = i / n * .70; o.push([y, f, th(h)]); y += cos(th(h)) * .70 / n; f += sin(th(h)) * .70 / n; } return h => { if (h <= 0) { const [a, b, c] = o[0]; return [a + h * cos(c), b + h * sin(c), c]; } const q = min(h / .70, .9999) * n, i = floor(q), t = q - i, A = o[i], B = o[i + 1]; return [mix(A[0], B[0], t), mix(A[1], B[1], t), mix(A[2], B[2], t)]; }; })();
 /** a point of the upright figure (x right, y up, f forward) on the riding body, in bike space */
 const bent = (x, y, f) => { const [cy, cf, a] = SPINE(y - .925); return new THREE.Vector3(x, cy - f * sin(a), -(cf + f * cos(a))); };
 const lump = (x, y, f, r) => { const p = bent(x, y, f); return ell([p.x, p.y, p.z], r, -SPINE(y - .925)[2]); }, rod = (a, b, r1, r2) => rcone([a.x, a.y, a.z], [b.x, b.y, b.z], r1, r2);
-const SHOULDER = bent(.181, 1.402, .012), HIP = V(.09, .975, -.045), WRISTP = new THREE.Vector3(0, .017, .098).applyMatrix4(HAND), ARMPOLE = new THREE.Vector3(.62, -1, .1), ANKLE = V(.122, .497, .478), LEGPOLE = new THREE.Vector3(.10, .35, -1);
+const SHOULDER = bent(.181, 1.402, .012), HIP = V(.09, SEAT_Y, SEAT_F), WRISTP = new THREE.Vector3(0, .017, .098).applyMatrix4(HAND), ARMPOLE = new THREE.Vector3(.62, -1, .1), ANKLE = V(.118, .477, .453), LEGPOLE = new THREE.Vector3(.10, .35, -1);
 /** the middle joint of two bones between a and b that bends towards pole */
 function middle(a, b, l1, l2, pole) { const u = b.clone().sub(a), L = min(u.length(), (l1 + l2) * .999); u.normalize(); const t = (l1 * l1 - l2 * l2 + L * L) / (2 * L), p = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(); return a.clone().addScaledVector(u, t).addScaledVector(p, sqrt(max(0, l1 * l1 - t * t))); }
 const ELBOW = middle(SHOULDER, WRISTP, L1, L2, ARMPOLE), KNEE = middle(HIP, ANKLE, T1, T2, LEGPOLE);
@@ -315,8 +315,8 @@ function fabrics() {
 /** where the flesh is */
 const flesh = (() => {
   const S = SHOULDER, trunk = soft(.045, pair(lump(.072, 1.345, -.058, [.078, .095, .046])), lump(0, 1.25, -.006, [.150, .205, .108]), pair(lump(.068, 1.305, .050, [.080, .062, .044])), lump(0, 1.07, 0, [.136, .14, .097]), lump(0, 1.04, .035, [.104, .10, .072]), pair(rod(bent(.02, 1.49, -.022), bent(.160, 1.420, -.012), .043, .037)));
-  const seat = soft(.05, ell([0, .985, .035], [.158, .092, .105], -.12), pair(ell([.074, .948, .062], [.084, .078, .084])));
-  const hips = soft(.05, ell([0, .985, .035], [.158, .092, .105], -.12), pair(ell([.074, .948, .062], [.084, .078, .084])), pair(rod(HIP, KNEE, .086, .060)));
+  const seat = soft(.05, ell([0, SEAT_Y + .010, -SEAT_F - .010], [.158, .092, .105], -.12), pair(ell([.074, SEAT_Y - .027, -SEAT_F + .017], [.084, .078, .084])));
+  const hips = soft(.05, ell([0, SEAT_Y + .010, -SEAT_F - .010], [.158, .092, .105], -.12), pair(ell([.074, SEAT_Y - .027, -SEAT_F + .017], [.084, .078, .084])), pair(rod(HIP, KNEE, .086, .060)));
   const s1 = Math.atan2(ANKLE.z - KNEE.z, KNEE.y - ANKLE.y), calf = KNEE.clone().lerp(ANKLE, .32), back = new THREE.Vector3(0, -sin(s1), cos(s1)).multiplyScalar(.020);
   const arm = soft(.03, rod(S, ELBOW, .053, .043), ell([S.x + .002, S.y - .004, S.z + .002], [.056, .064, .060]), rod(ELBOW, WRISTP, .042, .0285), rod(ELBOW.clone().lerp(WRISTP, .12), ELBOW.clone().lerp(WRISTP, .45), .044, .038)), leg = soft(.035, rod(HIP, KNEE, .084, .057), rod(KNEE, ANKLE, .052, .037), ell([KNEE.x, KNEE.y + .002, KNEE.z - .006], [.052, .056, .056]), ell([calf.x, calf.y + back.y, calf.z + back.z], [.050, .105, .050], -s1));
   return { trunk, hips, seat, arm: soft(.045, trunk, arm), leg: soft(.05, hips, leg) };
@@ -330,7 +330,7 @@ function rider(fab, fine) {
   const Y0 = 1.468, Y1 = .868, upY = v => mix(Y0, Y1, v), way = (y0, y1) => v => { const y = mix(y0, y1, v), [cy, cf, a] = SPINE(y - .925); return { c: new THREE.Vector3(0, cy, -cf), o: X, b: new THREE.Vector3(0, sin(a), cos(a)), T: new THREE.Vector3(0, -cos(a), sin(a)) }; };
   const gap = (u, list) => { let d = 9; for (const e of list) d = min(d, abs(e)); return d; }, big = (u, v) => { const y = upY(v), q = u * 2 * PI, x = cos(q), back = sin(q); return min(.009, gap(u, [(y - 1.352 + .02 * x * x * back) * (back > .1 ? 1 : 9), (abs(abs(u - .25) - .125) - .012) * 1.0, (u - .75) * 1.0 * (back < 0 ? 1 : 9), y - .893])); };
   put(wrap(k, 'jacket', { rows: N(44), cols: N(54), way: way(Y0, Y1), sdf: soft(.06, flesh.trunk, flesh.seat), most: .27, hull: 5, hang: .10, warp: (u, v) => v * (1 - .13 * step01(.55, .75, u) * step01(.95, .75, u)), ease: (u, v) => mix(.006, .017, step01(.02, .3, v)) + .006 * step01(.75, .95, v) - .008 * step01(.95, 1, v), tile: t.trunk, bone: p => { const w = wArm(p); if (w > .01) return [1, side(p) ? 2 : 4, w]; const h = (p.y - .925); return [0, 1, step01(.02, .22, h)]; }, seam: big, ao: (u, v) => mix(.55, 1, step01(0, .035, v)) }));
-  k.trunk = k.p.length;
+  k.trunk = k.p.length; const i0 = k.i.length;
   // sleeves
   const L = L1 + L2, from = -.060, to = L + .004, wayA = limbWay(S, ELBOW, WRISTP, ARMPOLE, 0, .07), sv = v => mix(from, to, v);
   for (const s of [0, 1]) {
@@ -344,7 +344,8 @@ function rider(fab, fine) {
   const wayL = limbWay(HIP, KNEE, ANKLE, LEGPOLE, 0, .10), lf = -.045, lt = T1 + T2 - .052, lv = v => mix(lf, lt, v), boneL = (p, v) => { const e = lv(v); return e < .2 ? [0, 6, max(wLeg(p), step01(.02, .16, e))] : [6, 7, step01(T1 - .09, T1 + .09, e)]; };
   const jeans = wrap(k, 'jeans', { rows: N(54), cols: N(32), way: v => wayL(lv(v)), sdf: flesh.leg, most: .118, ease: (u, v) => mix(.007, .012, step01(.45, .7, v)) + .006 * step01(.85, 1, v), tile: t.leg, tv: v => (lv(v) + .045) / .9, lift: 1.1, bone: boneL, seam: (u, v) => { const e = lv(v); return min(.009, abs(min(u, 1 - u)) * .42, abs(u - .5) * .42, abs(e - lt + .022)); } }); put(jeans, 1); put(jeans, -1);
   { const v = e => (e - lv(0)) / (lv(1) - lv(0)); put(band(jeans, N(54), v(lt - .085), v(lt - .052), [6, 7, 1]), 1, 'clip'); }        // keeps the right leg out of the chain
-  if (!plain) shoes(k); backpack(k, t);
+  if (!plain) shoes(k); const i1 = k.i.length; backpack(k, t);
+  k.i = [...k.i.slice(i0, i1), ...k.i.slice(0, i0), ...k.i.slice(i1)]; k.limbs = i1 - i0;      // arms and legs first: that is all you see from the saddle
   return k;
 }
 /** Trainers with a leather upper: they hang from the ankle, 0.112 above the pedal. */
@@ -383,23 +384,8 @@ function strap(pts, w, th, sdf) {
   for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * m + i, b = j * m + (i + 1) % m; ix.push(a, b, b + m, a, b + m, a + m); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(outward(p, ix)); g.computeVertexNormals(); return g;
 }
-/** What the rider picked up in town: a satchel, tulips in paper, the evening paper and a loaf. It rattles about a bit in the basket. */
-function shopping(k) {
-  const o = (x, y, f, rx = 0, ry = 0, rz = 0) => at(x, y, f, rx, ry, rz);
-  // the satchel, lying on its back
-  const B = o(-.058, .862, 1.135, .06, .10, .02), b = (g, l, m) => k.add(g, l, B.clone().multiply(m)); b(box(.165, .085, .255, .022, 5), 'leather', at(0, 0, 0)); b(box(.170, .014, .19, .006, 3), 'leather2', at(0, .046, .012, .015)); b(box(.170, .06, .012, .005, 3), 'leather2', at(0, .022, -.129, .05)); for (const x of [-.045, .045]) { b(box(.018, .006, .23, .0025, 2), 'leather3', at(x, .0545, -.01, .012)); b(box(.018, .055, .006, .0025, 2), 'leather3', at(x, .020, -.137, .05)); b(box(.024, .016, .004, .0015, 2), 'brass', at(x, .010, -.1405)); } b(tube([V(-.05, .052, .10), V(-.045, .082, .115), V(.045, .082, .115), V(.05, .052, .10)], .0062, { seg: 24, sides: 9 }), 'leather3', new THREE.Matrix4());
-  // rolled newspaper across the front, tied up with string
-  const paper = sheet(40, 34, (u, v) => { const a = u * 5.2 * PI, r = .0125 + .0036 * a / PI + .0006 * sin(v * 9 + a); return [mix(-.135, .135, v), .858 + cos(a) * r, -(1.293 + sin(a) * r)]; }, false, false); k.add(paper, 'news').add(paper.clone(), { ...LOOKS.news, ao: .7 }, new THREE.Matrix4()); k.add(new THREE.TorusGeometry(.0345, .0014, 5, 24), 'twine', new THREE.Matrix4().makeRotationY(PI / 2).setPosition(.02, .858, -1.293));
-  // tulips in brown paper, heads towards the front right
-  const A = V(.050, .845, .995), D = new THREE.Vector3(.10, .46, -.60).normalize(), U = new THREE.Vector3(1, 0, 0).addScaledVector(D, -D.x).normalize(), W = new THREE.Vector3().crossVectors(D, U), P = (l, x, y) => A.clone().addScaledVector(D, l).addScaledVector(U, x).addScaledVector(W, y);
-  k.add(sheet(56, 26, (u, v) => { const a = u * 2 * PI, l = v * .27, r = mix(.020, .066, v ** 1.25) * (1 + .05 * sin(a * 7 + v * 5) * v), e = v > .9 ? .012 * sin(a * 9) + .01 * sin(a * 4 + 1) : 0, p = P(l + e, cos(a) * r, sin(a) * r * .85); return [p.x, p.y, p.z]; }, true, false), 'wrap'); k.add(sheet(56, 8, (u, v) => { const a = u * 2 * PI, l = mix(.268, .15, v), r = mix(.063, .036, v), p = P(l + .008 * sin(a * 9) * (1 - v), cos(a) * r, sin(a) * r * .85); return [p.x, p.y, p.z]; }, true, false), { ...LOOKS.wrap, ao: .5 });
-  let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 13; i++) { const a = i * 2.4, q = .052 * sqrt((i + .5) / 13), l = .262 + .055 * r() + .02 * (1 - q / .05), h = P(l, cos(a) * q * 1.25, sin(a) * q * 1.1), f = P(.10, cos(a) * q * .3, sin(a) * q * .3), d = h.clone().sub(f).normalize().add(new THREE.Vector3(0, .25, 0)).normalize(), M = along(h, d), look = ['tulip', 'tulip2', 'tulip', 'tulip3'][i % 4];
-    k.add(tube([f, P(.2, cos(a) * q * .8, sin(a) * q * .8), h], .0024, { seg: 6, sides: 5, dome: 0 }), 'stem'); for (let j = 0; j < 6; j++) k.add(petal(j % 2 ? .0145 : .0165), look, M.clone().multiply(new THREE.Matrix4().makeRotationY(j * PI / 3 + a)));
-    if (i % 2) { const g = sheet(4, 10, (u, v) => { const w = .012 * sin(PI * min(1, v * 1.02 + .06)) * (u - .5) * 2, p = P(.17 + v * .15, cos(a) * (.035 + .045 * v * v) + w * -sin(a), sin(a) * (.03 + .04 * v * v) + w * cos(a)); return [p.x, p.y, p.z]; }, false, false); k.add(g, 'leaf'); const h2 = g.clone(); h2.index.array.reverse(); k.add(h2, 'leaf'); } }
-  // coffee, half finished
-  const G = o(.108, .803, 1.035, .03, 0, -.03); k.add(turn([[0, 0], [.029, 0], [.031, .003], [.040, .098], [.040, .100]], 28), 'cup', G).add(turn([[.0325, .028], [.0385, .075]], 28), 'wrap', G.clone().multiply(new THREE.Matrix4().makeScale(1.035, 1, 1.035))).add(turn([[.0425, .097], [.0425, .104], [.040, .107], [.038, .116], [.035, .118], [.034, .114], [0, .1135]], 28), 'dark', G);
-}
-const petal = R => sheet(5, 7, (u, v) => { const x = (u - .5) * 2, w = sin(PI * min(1, .16 + v * .84)) ** .6, a = x * .62 * w, r = R * (.35 + .75 * sin(PI * min(1, .12 + v * .72)) ** .8); return [sin(a) * r, -.006 + v * R * 2.35, cos(a) * r]; }, false, false);
+/** The head and collar were sculpted for a rider sitting up; this puts them on the neck of one who leans on the bars. */
+const headOn = () => { const [y, f, a] = SPINE(.545), d = a - .27; return new THREE.Matrix4().makeTranslation(0, y, -f).multiply(new THREE.Matrix4().makeRotationX(-d * .8)).multiply(new THREE.Matrix4().makeTranslation(0, -1.483, .144)); };
 /** The rider's head: sculpted like the heads in the crowd, with cycling glasses, cropped hair and a vented helmet with its straps. Not seen from the saddle. */
 function headKit() {
   const k = new Kit(), S = skullOf(.35, .1), F = faceOf(.35, .1), P = (x, y, z) => [x, y - .027, -(z + .036)], PV = (x, y, z) => new THREE.Vector3(...P(x, y, z)), R = (f, a, y) => cast(f, 0, y, 0, cos(a), 0, sin(a), .16), on = (f, a, y, o) => { const r = R(f, a, y) + o; return [cos(a) * r, y, sin(a) * r]; };
@@ -464,8 +450,8 @@ export async function create(ctx) {
   thin = phone ? .72 : 1; mesh(kit(frame), lean); mesh(kit(steering, PIVOT), steer); await pause();
   const fw = mesh(kit(k => wheelGeometry(k, true)), steer), rw = mesh(kit(k => wheelGeometry(k, false)), lean); fw.position.copy(V(0, WHEEL, FRONT)).sub(PIVOT); rw.position.copy(V(0, WHEEL, REAR));
   const cranks = mesh(kit(k => { chainring(k); for (const s of [1, -1]) k.add(tube([new THREE.Vector3(s * .05, 0, 0), new THREE.Vector3(s * .066, s * CRANK * .5, 0), new THREE.Vector3(s * .07, s * CRANK, 0)], t => mix(.014, .010, t), { seg: 8, sides: 10, flat: .7, up: X }), 'silver'); }), lean); cranks.position.copy(BB);
-  const pedalG = kit(k => { k.add(box(.095, .012, .008, .003), 'dark', at(0, 0, .034)).add(box(.095, .012, .008, .003), 'dark', at(0, 0, -.034)).add(tube([new THREE.Vector3(-.052, 0, 0), new THREE.Vector3(.052, 0, 0)], .009, { seg: 1, sides: 10 }), 'dark'); for (const s of [-1, 1]) k.add(box(.008, .012, .076, .003), 'dark', at(s * .044, 0, 0)).add(box(.05, .009, .003, .001, 1), 'amber', at(0, 0, s * .039)); }), pedals = [mesh(pedalG, lean), mesh(pedalG, lean)];
-  const lg = leverKit().geometry(), ll = leverKit(); const levers = [0, 1].map(i => { const h = new THREE.Group(); h.matrixAutoUpdate = false; h.matrix.copy(LEVER); if (!i) { const k = new Kit().add(lg.clone(), { c: 0xc9cbcc, r: .26, m: 1 }, new THREE.Matrix4().makeScale(-1, 1, 1)); ll.g = k.geometry(); const M = new THREE.Matrix4().makeScale(-1, 1, 1); h.matrix.copy(M.clone().multiply(LEVER).multiply(M)); } h.matrix.premultiply(new THREE.Matrix4().makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z)); steer.add(h); return mesh(i ? lg : ll.g, h); });
+  const pedalG = kit(k => { k.add(box(.078, .012, .008, .003), 'dark', at(0, 0, .034)).add(box(.095, .012, .008, .003), 'dark', at(0, 0, -.034)).add(tube([new THREE.Vector3(-.052, 0, 0), new THREE.Vector3(.052, 0, 0)], .009, { seg: 1, sides: 10 }), 'dark'); for (const s of [-1, 1]) k.add(box(.008, .012, .076, .003), 'dark', at(s * .044, 0, 0)).add(box(.05, .009, .003, .001, 1), 'amber', at(0, 0, s * .039)); }), pedals = [mesh(pedalG, lean), mesh(pedalG, lean)];
+  const lg = leverKit().geometry(), ll = leverKit(); const levers = [0, 1].map(i => { const h = new THREE.Group(); h.matrixAutoUpdate = false; h.matrix.copy(LEVER); if (!i) { const k = new Kit().add(lg.clone(), 'carbon', new THREE.Matrix4().makeScale(-1, 1, 1)); ll.g = k.geometry(); const M = new THREE.Matrix4().makeScale(-1, 1, 1); h.matrix.copy(M.clone().multiply(LEVER).multiply(M)); } h.matrix.premultiply(new THREE.Matrix4().makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z)); steer.add(h); return mesh(i ? lg : ll.g, h); });
   const hammer = mesh(kit(k => { k.add(tube([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-.010, .003, .010), new THREE.Vector3(-.022, .006, .019), new THREE.Vector3(-.031, .010, .021)], t => mix(.0024, .0034, t), { seg: 12, sides: 8, flat: .6 }), 'brass').add(new THREE.SphereGeometry(.0048, 12, 10), 'brass', new THREE.Matrix4().makeTranslation(.0, .001, .0)); }), steer); hammer.matrixAutoUpdate = false; const hammer0 = new THREE.Matrix4().makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z).multiply(BELL).multiply(new THREE.Matrix4().makeTranslation(-.004, -.012, .0262)); hammer.matrix.copy(hammer0); await pause();
 
   // hands
@@ -479,23 +465,23 @@ export async function create(ctx) {
   // rider: bones at rest exactly where the body was modelled
   const bodyBones = Array.from({ length: BONE.n }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; lean.add(b); return b; }), side = (v, s) => new THREE.Vector3(v.x * s, v.y, v.z), fab = fabrics(); self.uFolds.value = fab.tex; await pause();
   for (const i of [0, 1]) { const s = i ? 1 : -1; reach(bodyBones[BONE.arm[i]], bodyBones[BONE.arm[i] + 1], side(SHOULDER, s), side(WRISTP, s), side(ARMPOLE, s), L1, L2, -1); reach(bodyBones[BONE.leg[i]], bodyBones[BONE.leg[i] + 1], side(HIP, s), side(ANKLE, s), side(LEGPOLE, s), T1, T2, 1); }
-  const inv = bodyBones.map((b, i) => i === BONE.leg[0] + 2 || i === BONE.leg[1] + 2 ? new THREE.Matrix4() : b.matrix.clone().invert()), body = skinned(rider(fab, phone ? .72 : 1).geometry(), bodyBones, inv, lean); await pause();
-  const shade = new THREE.SkinnedMesh(rider(fab, .4).geometry(), ghost); shade.frustumCulled = false; shade.castShadow = true; lean.add(shade); shade.bind(body.skeleton, new THREE.Matrix4());      // a plainer twin throws the shadow
-  const load = mesh(kit(shopping, PIVOT), steer), head = mesh(headKit().geometry(), lean); head.castShadow = true; head.matrixAutoUpdate = false;
-  const fat = mesh(kit(k => { for (const f of [FRONT, REAR]) k.add(new THREE.TorusGeometry(.318, .026, 6, 28), 'dark', at(0, WHEEL, f, 0, PI / 2)); k.add(tube([V(0, .95, .79), V(0, .62, .69), V(0, .33, .42)], .034, { seg: 8, sides: 6 }), 'dark').add(tube([BB, V(0, .92, .05)], .03, { seg: 1, sides: 6 }), 'dark').add(tube([V(0, 1.1, .72), V(0, .7, .87), V(0, .34, FRONT)], .032, { seg: 6, sides: 6 }), 'dark').add(tube([V(-.32, 1.17, .69), V(0, 1.14, .75), V(.32, 1.17, .69)], .03, { seg: 8, sides: 6 }), 'dark').add(box(.33, .08, .38), 'dark', at(0, .85, 1.15)); }), lean, ghost); fat.castShadow = true;
+  const inv = bodyBones.map((b, i) => i === BONE.leg[0] + 2 || i === BONE.leg[1] + 2 ? new THREE.Matrix4() : b.matrix.clone().invert()), figure = rider(fab, phone ? .72 : 1), body = skinned(figure.geometry(), bodyBones, inv, lean); await pause();
+  const shade = new THREE.SkinnedMesh(rider(fab, .4).geometry(), ghost); shade.frustumCulled = false; shade.castShadow = true; lean.add(shade); const chest = new THREE.Bone(); chest.matrixAutoUpdate = false; lean.add(chest); shade.bind(new THREE.Skeleton(bodyBones.map((b, i) => i === 1 ? chest : b), inv), new THREE.Matrix4());      // a plainer twin throws the shadow
+  const head = mesh(headKit().geometry().applyMatrix4(headOn()), lean); head.castShadow = true; head.matrixAutoUpdate = false;
+  const fat = mesh(kit(k => { for (const f of [FRONT, REAR]) k.add(new THREE.TorusGeometry(.308, .026, 6, 28), 'dark', at(0, WHEEL, f, 0, PI / 2)); for (const l of [[V(0, .90, .72), V(0, .82, .18)], [V(0, .74, .765), BB], [BB, V(0, .90, .16)], [V(0, .98, .70), V(0, .69, .79), V(0, .34, FRONT)], [BB, V(0, WHEEL, REAR)], [V(0, .75, .21), V(0, WHEEL, REAR)], [V(-.2, .99, .80), V(.2, .99, .80)]]) k.add(tube(l, .026, { seg: 4, sides: 6 }), 'dark'); k.both(tube(DROP, .02, { seg: 14, sides: 6 }), 'dark'); }), lean, ghost); fat.castShadow = true;
 
   // speedometer
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 208; const g2 = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true;
-  const lcd = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: .13, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.5, polygonOffset: true, polygonOffsetFactor: -1 }), screen = mesh(new THREE.PlaneGeometry(.076, .0494), steer, lcd); screen.applyMatrix4(new THREE.Matrix4().makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z).multiply(DISPLAY).multiply(at(0, .001, -.0094))); let dial = '', trip = 0;
+  const lcd = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: .5, envMapIntensity: .4, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.5, polygonOffset: true, polygonOffsetFactor: -1 }), screen = mesh(new THREE.PlaneGeometry(.076, .0494), steer, lcd); screen.applyMatrix4(new THREE.Matrix4().makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z).multiply(DISPLAY).multiply(at(0, .001, -.0094))); let dial = '', trip = 0;
   function drawDial(v) {
     const mph = v < .15 ? 0 : v * 2.23694, big = String(Math.round(mph)), miles = (trip / 1609.344).toFixed(2), key = big + miles + Math.round(mph * 2); if (key === dial) return; dial = key; const g = g2; g.fillStyle = '#07090a'; g.fillRect(0, 0, 320, 208);
     g.fillStyle = '#f4f7f5'; g.textBaseline = 'alphabetic'; g.textAlign = 'right'; g.font = '600 138px system-ui, "Segoe UI", sans-serif'; g.fillText(big, 206, 132); g.textAlign = 'left'; g.font = '600 38px system-ui, "Segoe UI", sans-serif'; g.fillStyle = '#c8d2ce'; g.fillText('mph', 220, 130);
-    for (let i = 0; i < 20; i++) { g.fillStyle = i < mph ? i < 15 ? '#8fe0a2' : '#ffc45c' : '#26302d'; g.fillRect(16 + i * 14.6, 150, 10.6, 13); } g.fillStyle = '#aab5b1'; g.font = '500 28px system-ui, "Segoe UI", sans-serif'; g.fillText('Trip', 16, 196); g.textAlign = 'right'; g.fillText(miles + ' mi', 304, 196); tex.needsUpdate = true;
+    for (let i = 0; i < 20; i++) { g.fillStyle = i * 2 < mph ? i < 15 ? '#8fe0a2' : '#ffc45c' : '#26302d'; g.fillRect(16 + i * 14.6, 150, 10.6, 13); } g.fillStyle = '#aab5b1'; g.font = '500 28px system-ui, "Segoe UI", sans-serif'; g.fillText('Trip', 16, 196); g.textAlign = 'right'; g.fillText(miles + ' mi', 304, 196); tex.needsUpdate = true;
   }
 
   // ---- the ride
   // three discs stand for the bike when it meets something: [metres forward of the rear wheel, radius]
-  const DISCS = [[1.12, .25], [.70, .37], [0, .30]], RHO = .3;                       // RHO: how easily it swings round compared with being pushed (m2)
+  const DISCS = [[1.02, .25], [.62, .37], [0, .30]], RHO = .3;                       // RHO: how easily it swings round compared with being pushed (m2)
   const S = { x: 0, z: 0, h: 0, v: 0, st: 0, k: 0, bend: 0, y: 0, vy: 0, roll: 0, pitch: 0, crank: 0, push: 0, spin: 0, back: 0, stuck: 0, turn: 0, dist: 0, thud: 0, rub: 0, surf: 2, rail: false, sett: false }, P0 = { x: 0, z: 0, h: 0, y: 0, k: 0 }, home = { x: 0, z: 0, h: 0 }, input = controls.state;
   const setts = (() => { const c = document.createElement('canvas'), i = W.tex.b.image; c.width = 720; c.height = 600; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 720, 600); const d = g.getImageData(0, 0, 720, 600).data, o = new Uint8Array(720 * 600); for (let k = 0; k < o.length; k++) o[k] = d[k * 4 + 2] > 120; return (x, z) => { const a = floor((x - W.meta.x0) / W.meta.w * 720), b = floor((z - W.meta.z0) / W.meta.h * 600); return a >= 0 && b >= 0 && a < 720 && b < 600 && o[b * 720 + a] === 1; }; })();
   const cellOf = (x, z) => floor((x - W.meta.x0) * 3) * 65536 + floor((z - W.meta.z0) * 3), rails = new Set(); for (const l of W.things.rails) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = hypot(dx, dz) || 1; for (const o of [-.7175, .7175]) for (let t = 0; t < L; t += .15) rails.add(cellOf(l[i] + dx * t / L - dz / L * o, l[i + 1] + dz * t / L + dx / L * o)); }
@@ -503,11 +489,11 @@ export async function create(ctx) {
   const posts = new Map(), pk = (x, z) => floor(x / 8) * 4096 + floor(z / 8); for (const [n, r] of [['bollard', .1], ['lamp', .11], ['signal', .1]]) for (const p of W.things.points[n] || []) if (W.surface(p[0], p[1]) !== 0) { const k = pk(p[0], p[1]); posts.has(k) || posts.set(k, []); posts.get(k).push({ x: p[0], z: p[1], r }); }
   const near = []; let nearN = 0;
   function gather() {                                                                 // what could be hit in the next frame
-    nearN = 0; const own = ctx.mods.street?.obstacles; for (const l of [ctx.mods.traffic?.obstacles, ctx.mods.people?.obstacles, own]) if (l) for (const o of l) { if (nearN < 60 && abs(o.x - S.x) < o.r + 4 && abs(o.z - S.z) < o.r + 4) near[nearN++] = o; }
+    nearN = 0; const own = ctx.mods.street?.obstacles; for (const l of [ctx.mods.traffic?.obstacles, ctx.mods.people?.obstacles, own]) if (l) for (const o of l) { if (nearN < 60 && abs(o.x - S.x) < o.r + 6 && abs(o.z - S.z) < o.r + 6) near[nearN++] = o; }
     if (ctx.north) nearN = ctx.north.hits(S.x, S.z, near, nearN);
-    if (!own) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = posts.get(pk(S.x + a * 8, S.z + b * 8)); if (l) for (const o of l) if (nearN < 60 && abs(o.x - S.x) < 4 && abs(o.z - S.z) < 4) near[nearN++] = o; }
+    if (!own) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = posts.get(pk(S.x + a * 8, S.z + b * 8)); if (l) for (const o of l) if (nearN < 60 && abs(o.x - S.x) < 6 && abs(o.z - S.z) < 6) near[nearN++] = o; }
   }
-  const still0 = calm ? 0 : 1, drag = v => .07 + .011 * v * v;
+  const still0 = calm ? 0 : 1, CRUISE = 9, SPRINT = 17.95, drag = v => .07 + .0042 * v * v;            // metres a second: 20 mph, and 40 mph flat out
   function height(x, z) { const g = W.ground(x, z), s = W.surface(x, z); return s === 4 ? g + .11 + .035 * abs(sin(g * PI / .155)) : s === 1 ? g : g + .11; }        // steps rattle
 
   /** Free space round a point f metres ahead and e metres to the right. */
@@ -516,14 +502,14 @@ export async function create(ctx) {
   function step(dt) {
     P0.x = S.x; P0.z = S.z; P0.h = S.h; P0.y = S.y; P0.k = S.k;
     const go = player.started && swoop >= 1, pedal = go ? input.pedal : 0, brake = go ? input.brake : 0, wish = go ? input.steer : 0, fx = sin(S.h), fz = -cos(S.h), surf = S.surf = W.surface(S.x + fx * .5, S.z + fz * .5) || S.surf;
-    // steering: the faster, the gentler; the lean never asks for more than a third of a g
-    S.st += (wish - S.st) * (1 - exp(-dt / (abs(wish) > abs(S.st) ? .16 : .11))); const kmax = min(.5, 3.2 / (S.v * S.v + .01)); S.k += (S.st * kmax - S.k) * (1 - exp(-dt / .06));
+    // steering: the faster, the gentler; the lean never asks for more than half a g
+    S.st += (wish - S.st) * (1 - exp(-dt / (abs(wish) > abs(S.st) ? .16 : .11))); const kmax = min(.5, mix(3.2, 4.6, step01(6, 14, S.v)) / (S.v * S.v + .01)); S.k += (S.st * kmax - S.k) * (1 - exp(-dt / .06));
     // pedals, brakes, wind, hills
-    const s = (W.ground(S.x + fx * 1.2, S.z + fz * 1.2) - W.ground(S.x - fx * .4, S.z - fz * .4)) / 1.6, steep = abs(s) > .3 || surf === 4, sprint = input.sprint && pedal > 0, soft = surf === 3 ? .62 : 1, top = pedal * (sprint ? 9.5 : 6.5) * soft * (steep ? s > 0 ? .17 : .36 : 1);
+    const s = (W.ground(S.x + fx * 1.2, S.z + fz * 1.2) - W.ground(S.x - fx * .4, S.z - fz * .4)) / 1.6, steep = abs(s) > .3 || surf === 4, sprint = input.sprint && pedal > 0, soft = surf === 3 ? .62 : 1, top = pedal * (sprint ? SPRINT : CRUISE) * soft * (steep ? s > 0 ? .17 : .36 : 1);
     let a = -clamp(9.81 * s / sqrt(1 + s * s), -1.7, 1.7), v = S.v; const still = abs(v) < .12 && pedal === 0;
-    if (pedal > 0 && v < top) { let p = min(sprint ? 2.5 : 1.8, drag(top) + .9 * (top - v)); if (v < 1.1) p = max(p, .7 - a); a += p; }
-    const rough = surf === 3 ? .35 + .1 * abs(v) : S.sett ? .06 : 0; if (abs(v) > .01) a -= sign(v) * (drag(v) + rough); if (steep && abs(v) > 2.3) a -= sign(v) * 7 * (abs(v) - 2.3); if (abs(v) > 11) a -= sign(v) * 4 * (abs(v) - 11);
-    if (brake > 0 && v > .05) { v = max(0, v + min(a, 0) * dt - 4.8 * brake * dt); S.back = 0; } else if (brake > 0) { S.back += dt; if (S.back > .3) v += (-1.1 * brake - v) * (1 - exp(-dt / .25)); else v = min(v, 0) * exp(-dt * 8); } else if (still) { v *= exp(-dt * 14); S.back = 0; } else { S.back = 0; const w = v + a * dt; v = pedal === 0 && v * w < 0 ? 0 : w; if (v < 0 && pedal === 0) v *= exp(-dt * 5); }   // feet on the ground at rest, also on a hill
+    if (pedal > 0 && v < top) { let p = min(sprint ? 3.6 : 2.1, drag(top) + .9 * (top - v) + (steep ? 0 : 7 * clamp(s, 0, .1))); if (v < 1.1) p = max(p, .7 - a); a += p; }
+    const rough = surf === 3 ? .35 + .1 * abs(v) : S.sett ? .06 : 0; if (abs(v) > .01) a -= sign(v) * (drag(v) + rough); if (steep && abs(v) > 2.3) a -= sign(v) * 7 * (abs(v) - 2.3); if (abs(v) > 20) a -= sign(v) * 4 * (abs(v) - 20);
+    if (brake > 0 && v > .05) { v = max(0, v + min(a, 0) * dt - 6.2 * brake * dt); S.back = 0; } else if (brake > 0) { S.back += dt; if (S.back > .3) v += (-1.1 * brake - v) * (1 - exp(-dt / .25)); else v = min(v, 0) * exp(-dt * 8); } else if (still) { v *= exp(-dt * 14); S.back = 0; } else { S.back = 0; const w = v + a * dt; v = pedal === 0 && v * w < 0 ? 0 : w; if (v < 0 && pedal === 0) v *= exp(-dt * 5); }   // feet on the ground at rest, also on a hill
     // move, then push out of what is in the way
     let turn = clamp(v * S.k, -1.25, 1.25); if (abs(v) < .5) turn += wish * .75 * (1 - abs(v) * 2) * (pedal > 0 || brake > 0 || abs(v) < .1 && go ? 1 : 0);          // shuffle round on the spot
     S.h += turn * dt; const wx = sin(S.h) * v * dt, wz = -cos(S.h) * v * dt; S.x += wx; S.z += wz; let hit = 0, bump = 0;
@@ -537,7 +523,7 @@ export async function create(ctx) {
     }
     if (hit) { const got = ((S.x - P0.x) * sin(S.h) - (S.z - P0.z) * cos(S.h)) / dt, lost = v > 0 ? clamp(v - got, 0, v) : clamp(v - got, v, 0); if (abs(lost) > 1.1) { S.thud = max(S.thud, abs(lost)); S.vy += .12 * min(abs(lost), 5); } v -= lost; if (lost > .8) v = -min(.45, lost * .1); v *= 1 - .9 * dt; S.rub = .15; }
     // a tree or a post dead ahead: swing past it on the open side, a little before you touch it if you do not steer yourself
-    const early = !bump && v > 1 && abs(wish) < .2 && space(1.15 + min(.3 * v, 1.3), 0) < .16; if (early || bump && (v > .05 || pedal > 0)) { const f = early ? 1.15 + min(.3 * v, 1.3) : 1.45, r = space(f, .9), l = space(f, -.9); if (max(l, r) > .32) S.h += (abs(r - l) < .12 ? bump || 1 : sign(r - l)) * (early ? 1.1 : 2.4) * dt; }
+    const early = !bump && v > 1 && abs(wish) < .2 && space(1.15 + min(.3 * v, 1.3 + max(0, v - 9.5) * .25), 0) < .16; if (early || bump && (v > .05 || pedal > 0)) { const f = early ? 1.15 + min(.3 * v, 1.3 + max(0, v - 9.5) * .25) : 1.45, r = space(f, .9), l = space(f, -.9); if (max(l, r) > .32) S.h += (abs(r - l) < .12 ? bump || 1 : sign(r - l)) * (early ? 1.1 : 2.4) * dt; }
     S.rub = max(0, S.rub - dt); S.v = abs(v) < .004 ? 0 : v;
     // held against a wall: step back and turn to the open side
     if (pedal > 0 && S.v < .35 && S.rub > 0) { S.stuck += dt; if (S.stuck > .5) { if (!S.turn) { let l = 0, r = 0; for (let i = 1; i < 9; i++) { const e = i * .3; for (let d = .6; d < 7; d += .4) if (free(S.x + sin(S.h + e) * d, S.z - cos(S.h + e) * d) < .4) break; else r += d / i; for (let d = .6; d < 7; d += .4) if (free(S.x + sin(S.h - e) * d, S.z - cos(S.h - e) * d) < .4) break; else l += d / i; } S.turn = r >= l ? 1 : -1; } S.h += S.turn * 1.3 * dt; S.v = -.5; S.rub = .15; } if (S.stuck > 5) back(); } else { S.stuck = max(0, S.stuck - dt * 3); if (!S.stuck) S.turn = 0; }
@@ -545,10 +531,10 @@ export async function create(ctx) {
     // height: both wheels, softened by tyres, arms and knees
     const ya = height(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT), yb = height(S.x + sin(S.h) * REAR, S.z - cos(S.h) * REAR), Yt = mix(yb, ya, .35), wob = still0 * clamp(abs(S.v) / 5, 0, 1.2) * (surf === 3 ? .012 : S.sett ? .0065 : surf === 2 ? .0022 : .0014); S.dist += abs(S.v) * dt;
     const r = rails.size && rails.has(cellOf(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT)); if (r && !S.rail && abs(S.v) > .8) { S.vy += .10; S.clunk = 1; } S.rail = r;
-    if (abs(ya - (S.ya ?? ya)) > .06 && abs(S.v) > .5) S.clunk = 1; S.ya = ya; S.vy += ((Yt + wob * (sin(S.dist * 7.1) + sin(S.dist * 12.7 + 1) + .6 * sin(S.dist * 23.3)) - S.y) * 230 - S.vy * 21) * dt; S.vy = clamp(S.vy, -3, 3); S.y += S.vy * dt;
+    if (abs(ya - (S.ya ?? ya)) > .06 && abs(S.v) > .5) S.clunk = 1; S.ya = ya; S.vy += ((Yt + wob * (sin(S.dist * 7.1) + sin(S.dist * 12.7 + 1) + .6 * sin(S.dist * 23.3)) - S.y) * 230 - (S.vy - S.v * sin(S.pitch)) * 21) * dt; S.vy = clamp(S.vy, -3, 3); S.y += S.vy * dt;
     if (abs(S.y - Yt) > .5) { S.y = Yt; S.vy = 0; } const pt = atan2(ya - yb, FRONT - REAR); S.pitch += (pt - S.pitch) * (1 - exp(-dt / .07));
     const lt = atan2(S.v * abs(S.v) * S.k, 9.81) * .8; S.roll += (lt - S.roll) * (1 - exp(-dt / .12)); S.bend += (clamp(S.k * 1.1 * (1 + abs(S.v) * .08) + (abs(S.v) < 1 ? S.st * .16 : 0), -.62, .62) - S.bend) * (1 - exp(-dt / .05)); S.spin = (S.spin + S.v * dt / WHEEL) % (2 * PI);
-    if (pedal > 0 && S.v > .05 && S.v < top + .4) S.crank = (S.crank + S.v * dt / WHEEL / 2.7) % (2 * PI); S.push = mix(S.push || 0, pedal > 0 && S.v < top + .4 ? 1 : 0, 1 - exp(-dt / .15));
+    if (pedal > 0 && S.v > .05 && S.v < top + .4) S.crank = (S.crank + 10.6 * (1 - exp(-S.v / 4.4)) * dt) % (2 * PI); S.push = mix(S.push || 0, pedal > 0 && S.v < top + .4 ? 1 : 0, 1 - exp(-dt / .15));
   }
   const clear = (x, z, h) => { for (const [o, r] of DISCS) if (free(x + sin(h) * o, z - cos(h) * o) < r + .06) return false; return true; };
   /** Puts you on the nearest free road or paving, facing about `heading`. */
@@ -579,48 +565,49 @@ export async function create(ctx) {
     v1.subVectors(b, a); let L = v1.length(), f = 1; v1.multiplyScalar(1 / L); if (L > (l1 + l2) * .997) f = L / ((l1 + l2) * .997); l1 *= f; l2 *= f; const t = (l1 * l1 - l2 * l2 + L * L) / (2 * L), o = sqrt(max(0, l1 * l1 - t * t)); v2.copy(pole).addScaledVector(v1, -pole.dot(v1)).normalize(); v3.copy(a).addScaledVector(v1, t).addScaledVector(v2, o);
     v2.multiplyScalar(side); for (let i = 0; i < 2; i++) { const bone = i ? B : A, p = i ? v3 : a, r = i ? b : v3; v4.subVectors(p, r).normalize(); const z = tmpZ.copy(v2).addScaledVector(v4, -v2.dot(v4)).normalize(), x = tmpX.crossVectors(v4, z); bone.matrix.makeBasis(x, v4.multiplyScalar(f), z).setPosition(p); } return v3;
   }
-  const NECK = bent(0, 1.47, -.01), WAIST = bent(0, 1.05, 0), jig = { y: 0, v: 0, r: 0, rv: 0 }; let up = 0, glance = 0, glanceAt = 9, breath = 0;
+  const NECK = bent(0, 1.47, -.01), WAIST = bent(0, 1.05, 0), SADDLE_ARM = V(.31, 1.20, .25); let up = 0, glance = 0, glanceAt = 9, breath = 0;
   /** turns `M` about the point p */
   const about = (M, p, x, y, z) => { mP.makeTranslation(p.x, p.y, p.z); M.multiply(mP).multiply(mR.makeRotationFromEuler(eu.set(x, y, z, 'YXZ'))).multiply(mP.makeTranslation(-p.x, -p.y, -p.z)); return M; };
 
   function pose(dt, t, al) {
     const x = mix(P0.x, S.x, al), z = mix(P0.z, S.z, al), h = mix(P0.h, S.h, al), y = mix(P0.y, S.y, al), moving = clamp(abs(S.v) / 1.2, 0, 1), sway = sin(S.crank) * S.push * moving, ease = k => 1 - exp(-dt / k);
     // out of the saddle to get away fast; one foot down at rest, the bike tipped towards it
-    up += ((input.sprint && input.pedal > 0 && S.v > 1.2 && S.v < 8.2 ? 1 : 0) - up) * ease(.28); foot += ((abs(S.v) < .35 ? 1 : 0) - foot) * ease(.16); const rock = calm ? 0 : sway * up, tip = -.075 * foot, roll = S.roll + tip + rock * .075;
+    up += ((input.sprint && input.pedal > 0 && S.v > 1.2 && S.v < 12 ? 1 : 0) - up) * ease(.28); foot += ((abs(S.v) < .35 ? 1 : 0) - foot) * ease(.16); const rock = calm ? 0 : sway * up, tip = -.075 * foot, roll = S.roll + tip + rock * .075;
     group.position.set(x, y, z); group.quaternion.setFromEuler(eu.set(S.pitch, -h, -roll - sway * .006, 'YXZ'));
     steer.quaternion.setFromAxisAngle(AXIS, -S.bend + sway * .008 - rock * .03 + .0025 * sin(S.dist * 23) * moving * still0 - .10 * foot); fw.rotation.x = rw.rotation.x = -S.spin; cranks.rotation.x = -S.crank; steer.updateMatrix();
-    // the shopping hops when the front wheel does
-    { const a = clamp((S.vy - (jig.last ?? 0)) / max(dt, .004), -30, 30); jig.last = S.vy; const d = min(dt, .03); jig.v += (-a * .5 - jig.y * 900 - jig.v * 14) * d; jig.y = clamp(jig.y + jig.v * d, 0, .016); if (jig.y === 0 && jig.v < 0) jig.v *= -.3; jig.rv += ((S.roll - (jig.lr ?? 0)) * 30 - jig.r * 160 - jig.rv * 12) * d; jig.lr = S.roll; jig.r += jig.rv * d; load.position.y = calm ? 0 : jig.y; load.rotation.z = calm ? 0 : jig.r * .3; }
     // the body: pelvis on the saddle, chest over it, head level
     const L = controls.look, seat = 1 - cam.way, turn = clamp(L.x, -1.9, 1.9); breath += dt * (1.5 + abs(S.v) * .28); glanceAt -= dt; if (glanceAt < 0) { glance = glance ? 0 : S.v > 2 ? (sin(S.dist * 7) > -.3 ? -1.05 : 1.0) : 0; glanceAt = glance ? .8 : 9 + 9 * abs(sin(S.dist)); }
     cam.neck = (cam.neck ?? 0) + ((seat > .5 ? 0 : glance) + turn * .55 - clamp(S.k * S.v * .35, -.35, .35) - (cam.neck ?? 0)) * ease(.13); cam.twist = (cam.twist ?? 0) + (turn * .22 + (seat > .5 ? 0 : glance * .16) - (cam.twist ?? 0)) * ease(.2);
     const P = bodyBones[0].matrix.makeTranslation(-.030 * foot - rock * .035 + sway * .004, .095 * up - .012 * foot + .004 * cos(S.crank * 2) * moving, -.115 * up - .03 * foot); about(P, SEAT, -.12 * up, sway * .05 - S.bend * .08, tip * -.6 - rock * .05 + sway * .025 + S.roll * .12);
-    about(bodyBones[1].matrix.copy(P), WAIST, -.05 * up - .06 * clamp(S.v / 9, 0, 1) * cam.way + .27 * seat * (1 - up * .4) + .007 * sin(breath) - .05 * pull, cam.twist - sway * .05 - S.bend * .15, -sway * .035 - rock * .07 + tip * -.5 + S.roll * .10); const C = bodyBones[1].matrix;
-    about(head.matrix.copy(C), NECK, .05 * up - .10 * seat + S.pitch * .4 + clamp(-L.y, -.5, .5) * -.6, cam.neck, S.roll * .45 + rock * .06 + tip * -.2);
+    about(bodyBones[1].matrix.copy(P), WAIST, -.05 * up - .16 * step01(6, 17, S.v) * (1 - up) * cam.way + .35 * seat + .007 * sin(breath) - .05 * pull, cam.twist - sway * .05 - S.bend * .15, -sway * .035 - rock * .07 + tip * -.5 + S.roll * .10); const C = chest.matrix.copy(bodyBones[1].matrix);
+    about(head.matrix.copy(C), NECK, .05 * up + .13 * step01(6, 17, S.v) * (1 - up) * cam.way - .10 * seat + S.pitch * .4 + clamp(-L.y, -.5, .5) * -.6, cam.neck, S.roll * .45 + rock * .06 + tip * -.2);
+    // from the saddle the chest is not drawn; it only holds the tops of the sleeves, down beside you where yours would be
+    if (seat > 0) { const e = bodyBones[1].matrix.elements; m2.makeTranslation(0, SADDLE_ARM.y, SADDLE_ARM.z).multiply(m1.makeScale(SADDLE_ARM.x / SHOULDER.x, 1, 1)).multiply(mP.makeTranslation(0, -SHOULDER.y, -SHOULDER.z)); for (let i = 0; i < 16; i++) e[i] = mix(e[i], m2.elements[i], seat); }
     // hands: brake finger, thumb to the bell
     pull += ((player.started ? input.brake : 0) - pull) * ease(.06); const since = t - lastBell, th = since < .55 ? sin(clamp(since / .16, 0, 1) * PI / 2) * (1 - step01(.3, .55, since)) : 0, flick = since > .1 && since < .6 ? sin((since - .1) * 60) * exp(-(since - .1) * 9) : 0;
     for (let i = 0; i < 2; i++) { const { s, bones, root } = hands[i]; levers[i].rotation.y = -s * pull * .15; bones[1].rotation.set(-.07 * pull, 0, 0); bones[2].rotation.set(-.30 * pull, 0, 0);
       if (s < 0) { bones[3].rotation.set(.95 * th, -.25 * th, -.35 * th); bones[4].rotation.set(.35 * th, 0, 0); }
       // arm: from the shoulder to just behind the wrist; the glove's cuff turns with the sleeve
-      m1.multiplyMatrices(steer.matrix, root.matrix); wr.set(0, .017, .098).applyMatrix4(m1); sh.copy(SHOULDER); sh.x *= s; sh.applyMatrix4(C); pole.copy(ARMPOLE); pole.x *= s * (1 + .5 * up);
+      m1.multiplyMatrices(steer.matrix, root.matrix); wr.set(0, .017, .098).applyMatrix4(m1); sh.copy(SHOULDER); sh.x *= s; sh.applyMatrix4(bodyBones[1].matrix);
+      pole.copy(ARMPOLE); pole.x *= s * (1 + .5 * up);
       elbow.copy(reach(bodyBones[BONE.arm[i]], bodyBones[BONE.arm[i] + 1], sh, wr, pole, L1, L2, -1)); m2.copy(m1).invert(); v4.copy(elbow).applyMatrix4(m2); v4.sub(v1.set(0, .017, .092)).normalize(); bones[5].quaternion.setFromUnitVectors(Z, v4); }
     hammer.matrix.copy(hammer0).multiply(m2.makeRotationZ(flick * .5 - th * .25));
     // legs: both on the pedals, or the left foot on the ground at rest
-    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, a = S.crank + (i ? 0 : PI), px = s * .122, py = BB.y + CRANK * cos(a), pz = BB.z - CRANK * sin(a); pedals[i].position.set(px, py, pz); pedals[i].rotation.x = .12 * sin(a); let ax = px, tilt = -.12 + .20 * sin(a + .5) - .12 * up, ay = py + .117, az = pz + .035 + .02 * tilt, yaw = -s * .07;
+    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, a = S.crank + (i ? 0 : PI), px = s * .118, py = BB.y + CRANK * cos(a), pz = BB.z - CRANK * sin(a); pedals[i].position.set(px, py, pz); pedals[i].rotation.x = .12 * sin(a); let ax = px, tilt = -.12 + .20 * sin(a + .5) - .12 * up, ay = py + .117, az = pz + .035 + .02 * tilt, yaw = -s * .07;
       if (!i && foot > .001) { const w = foot, c = cos(roll), q = sin(roll), gx = -.285, gy = .117; ax = mix(ax, gx * c + gy * -q, w); ay = mix(ay, gy * c - gx * q * -1, w) + .05 * sin(w * PI); az = mix(az, -.10, w); tilt = mix(tilt, 0, w); yaw = mix(yaw, .22, w); }
       ank.set(ax, ay, az); hipP.copy(HIP); hipP.x *= s; hipP.applyMatrix4(P); pole.set(s * (.10 + (i ? 0 : .25 * foot)), .35, -1); reach(bodyBones[BONE.leg[i]], bodyBones[BONE.leg[i] + 1], hipP, ank, pole, T1, T2, 1); bodyBones[BONE.leg[i] + 2].matrix.makeRotationFromEuler(eu.set(tilt, yaw, 0, 'YXZ')).setPosition(ank); }
 
     // the eye in the saddle
     if (cam.fresh) { cam.h = cam.ch = h; cam.y = y; cam.roll = 0; cam.fresh = false; cam.far = 3.3; cam.way = view === 'chase' ? 1 : 0; } let dh = h - cam.h; cam.h += dh * ease(.07); cam.roll += (S.roll * .42 - cam.roll) * ease(.1); cam.pitch += (S.pitch * .85 - cam.pitch) * ease(.25); cam.lead += (clamp(S.v * S.k * .22, -.16, .16) - cam.lead) * ease(.22);
-    cam.wide += ((calm ? 0 : 6.5 * step01(2.5, 10, abs(S.v))) - cam.wide) * ease(.5); cam.way = clamp(cam.way + (view === 'chase' ? dt : -dt) * (calm ? 99 : 1.7), 0, 1);
-    const tall = camera.aspect < 1; q1.setFromEuler(eu.set(S.pitch, -h, -S.roll, 'YXZ')); eye.set(sway * .007 - rock * .035, EYE + (tall ? .03 : 0) + (calm ? 0 : .055 * up) + .004 * cos(S.crank * 2) * S.push * moving * still0, (tall ? .09 : 0) - .085 - (calm ? 0 : .05 * up));     // a narrow screen sits back a little, so that both hands are in it
-    eye.applyQuaternion(q1).add(group.position); own.copy(eye); e1.set((tall ? -.25 : -.178) + cam.pitch + L.y, -cam.h - cam.lead - L.x, -cam.roll + sway * .0035 - rock * .008); aim.setFromEuler(e1);
+    cam.wide += ((calm ? 0 : 6.5 * step01(2.5, 10, abs(S.v)) + 6 * step01(10, 18, abs(S.v))) - cam.wide) * ease(.5); cam.way = clamp(cam.way + (view === 'chase' ? dt : -dt) * (calm ? 99 : 1.7), 0, 1);
+    const tall = camera.aspect < 1; q1.setFromEuler(eu.set(S.pitch, -h, -S.roll, 'YXZ')); eye.set(sway * .007 - rock * .035, EYE + (tall ? .03 : 0) + (calm ? 0 : .055 * up) + .004 * cos(S.crank * 2) * S.push * moving * still0, (tall ? .09 : 0) - EYE_F - (calm ? 0 : .05 * up));     // a narrow screen sits back a little, so that both hands are in it
+    eye.applyQuaternion(q1).add(group.position); own.copy(eye); e1.set((tall ? -.30 : -.245) + cam.pitch + max(L.y, -.45), -cam.h - cam.lead - L.x, -cam.roll + sway * .0035 - rock * .008); aim.setFromEuler(e1);
     if (cam.way > 0 && !watching) follow(dt, x, y, z, h);
   }
   /** The camera behind the rider: swings round a little late, comes closer in front of walls, rises over people. */
   function follow(dt, x, y, z, h) {
     const L = controls.look, e = cam.way * cam.way * (3 - 2 * cam.way), ease = k => 1 - exp(-dt / k); cam.ch += atan2(sin(h - cam.ch), cos(h - cam.ch)) * ease(.30); cam.y += (y - cam.y) * ease(.10);
-    const a = cam.ch + L.x, sx = sin(a), cz = -cos(a), want = 2.45 + .05 * abs(S.v), high = clamp(1.78 - L.y * 1.5, .45, 3.4); let room = want;
+    const a = cam.ch + L.x, sx = sin(a), cz = -cos(a), want = 2.55 + .05 * abs(S.v), high = clamp(1.78 - L.y * 1.5, .45, 3.4); let room = want;
     for (let d = .3; d <= want + .35; d += .15) { const px = x - sx * d, pz = z - cz * d; if (free(px, pz) < .30) { room = max(.35, d - .35); break; } let hit = false; for (let i = 0; i < nearN; i++) { const o = near[i]; if (o.r > .5 && hypot(o.x - px, o.z - pz) < o.r + .3) { hit = true; break; } } if (hit) { room = max(.35, d - .4); break; } }
     cam.far += (room - cam.far) * ease(room < cam.far ? .05 : .6); let lift = max(0, want - cam.far) * .22; const cx = x - sx * cam.far, cy = z - cz * cam.far; for (let i = 0; i < nearN; i++) { const o = near[i], d = hypot(o.x - cx, o.z - cy); if (o.r < .5 && d < 1.3) lift = max(lift, .62 * step01(1.3, .55, d)); } cam.lift += (lift - cam.lift) * ease(.22);
     v1.set(cx, max(cam.y, W.y(cx, cy) - .35) + high + cam.lift, cy); v2.set(x + sx * 1.6, cam.y + 1.16 + L.y * .9, z + cz * 1.6); m1.lookAt(v1, v2, Y); q1.setFromRotationMatrix(m1); if (!calm) q1.multiply(tmpQ.setFromAxisAngle(Z, -cam.roll * .3)); eye.lerp(v1, e); aim.slerp(q1, e);
@@ -646,7 +633,8 @@ export async function create(ctx) {
       if (swoop >= 1) { camera.position.copy(eye); camera.quaternion.copy(aim); }
       else if (!player.started) { overview(t); camera.position.copy(v1); camera.quaternion.copy(q1); }
       else { const e = swoop * swoop * swoop * (swoop * (swoop * 6 - 15) + 10), a = 1 - e; v3.set(eye.x - sin(S.h) * 3.2, eye.y + 1.5, eye.z + cos(S.h) * 3.2); camera.position.set(a * a * from.x + 2 * a * e * v3.x + e * e * eye.x, a * a * from.y + 2 * a * e * v3.y + e * e * eye.y, a * a * from.z + 2 * a * e * v3.z + e * e * eye.z); camera.quaternion.copy(fromQ).slerp(aim, step01(.05, .95, e)); }
-      head.material = camera.position.distanceTo(own) < .55 ? ghost : mat; const fov = (camera.aspect < 1 ? 82 : 68) + (swoop >= 1 ? cam.wide : 0); if (abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      const inside = camera.position.distanceTo(own) < .55; head.material = inside ? ghost : mat; inside ? body.geometry.setDrawRange(0, figure.limbs) : body.geometry.setDrawRange(0, Infinity);      // from the saddle only arms and legs: the leaning back would be in the way
+      const fov = (camera.aspect < 1 ? 82 : 68) + (swoop >= 1 ? cam.wide : 0); if (abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     }
     if (shown) shadows();
     player.pos.set(mix(P0.x, S.x, clamp(acc * 120, 0, 1)), 0, mix(P0.z, S.z, clamp(acc * 120, 0, 1))); player.pos.y = W.y(player.pos.x, player.pos.z); player.heading = S.h; player.speed = S.v;
