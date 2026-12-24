@@ -1,7 +1,7 @@
 // The pictures of the greens kit: twenty layers of leaves (twigs for the near models, dense masses for the middle ones) and ten barks.
 // The leaves are painted pale and nearly grey: the colour of the kind and of the single tree is multiplied in by the shader.
 import * as THREE from 'three';
-import { once } from '../slim.js';
+import { once, thinStack } from '../slim.js';
 
 const { PI, sin, cos, sqrt, min, max, abs, floor, hypot } = Math, mix = (a, b, t) => a + (b - a) * t;
 export const random = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -52,7 +52,7 @@ export function leafTexture() {
   // Seen from afar the pictures shrink and thin leaves would melt away: how much must the alpha of each smaller version be raised to keep as much leaf as the big one has? (table of layer x 8 sizes)
   const gain = new Float32Array(N * 8).fill(1); let from = new Float32Array(H * H); const over = (a, n, t) => { let c = 0; for (let i = 0; i < n; i++) if (a[i] > t) c++; return c / n; };
   for (let i = 0; i < N; i++) { const o = i * H * H * 4; let want = 0; for (let k = 0; k < H * H; k++) { from[k] = out[o + k * 4 + 3]; if (from[k] > 127) want++; } want /= H * H; let w = H, src = from; for (let m = 1; m < 8; m++) { const v = w >> 1, d = m === 1 ? SMALL : src; for (let y = 0; y < v; y++) for (let x = 0; x < v; x++) { const b = 2 * y * w + 2 * x; d[y * v + x] = (src[b] + src[b + 1] + src[b + w] + src[b + w + 1]) / 4; } src = d; w = v; if (m < 2) continue; let lo = 1, hi = 5; for (let q = 0; q < 7; q++) { const k = (lo + hi) / 2; if (over(src, v * v, 127 / k) < want) lo = k; else hi = k; } gain[i * 8 + m] = min(lo, 3.2); } gain[i * 8 + 1] = (1 + gain[i * 8 + 2]) / 2; }
-  const t = once(new THREE.DataArrayTexture(out, H, H, N)); t.userData.gain = gain; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = once(new THREE.DataArrayTexture(...thinStack(out, H, H, N), N)); t.userData.gain = gain; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 /** Ten barks in layers, colour + height. All noise repeats. */

@@ -9,6 +9,7 @@
 //   fleet.hide(i);   fleet.commit();   // commit after a round of set() calls, and now and then when only the viewer has moved: it picks the level of detail
 // Model space: +z forward, y up, driver on the right (-x). Lower body, glasshouse, bonnet and roof are smooth functions sampled into patches; shut lines, lamps and grilles are drawn on a sheet.
 import * as THREE from 'three';
+import { thin } from './slim.js';
 import { cityLight } from './world.js';
 
 export const CAR_TYPES = ['hatch', 'city', 'estate', 'suv', 'van', 'cab', 'lwb', 'drop', 'luton'];
@@ -231,14 +232,14 @@ function sheet(s) {
   { const e = []; for (let z = s.nose - .3; z > s.cowl - .32; z -= .08) e.push([O.X(z) - .075, z]); line(T, [[.0, s.nose - .035], [.3, s.nose - .045], [e[0][0] * .8, s.nose - .13], ...e], g, GAP); const c = []; for (let x = 0; x <= 1.0001; x += .1) { const q = F.at(F.byX(min(x, 1), true)); c.push([q.x, q.z + .075 - x * .05]); } fill(T, [...c, [s.gw + .008, s.back + .1], [0, s.back - .005]], BLK); }
   // swatches: plain paint, TAXI sign
   both((c, k) => { c.fillStyle = k ? 'rgb(0,60,255)' : '#ff9a1f'; c.fillRect(TW - 170, FY, 150, 60); if (!k) { c.fillStyle = '#120a02'; c.font = '700 44px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', TW - 94, FY + 32, 130); } });
-  const tex = (c, col) => { const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; if (col) { t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; } return t; }; return [tex(A, true), tex(B, false)];
+  const tex = (c, col) => { const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.anisotropy = 8; if (col) { t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; } return t; }; return [tex(A, true), tex(B, false)];
 }
 
 /** 64 made-up numbers. Q is never used second in real ones, so none of them can belong to anybody. */
 function plates() {
   const c = new OffscreenCanvas(1024, 1024), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#0b0b0c'; g.font = '700 52px "Arial Narrow", Arial, sans-serif'; let k = 11; const R = n => (k = k * 48271 % 2147483647) % n, L = 'ABCDEFGHJKLMNPRSTUVWXYZ', Y = ['19', '20', '21', '22', '23', '24', '25', '68', '69', '70', '71', '72', '73', '74', '18', '67'];
   for (let i = 0; i < 64; i++) { const x = (i % 4) * 256, y = (i >> 2) * 64; g.fillText('BQ' + Y[R(16)] + '  ' + L[R(23)] + L[R(23)] + L[R(23)], x + 134, y + 35, 218); g.fillStyle = '#1d3f8f'; g.fillRect(x + 3, y + 4, 17, 56); g.fillStyle = '#0b0b0c'; }
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 /** The sides of the vans: eight tiles of 1024 x 512, clear where the paint shows. */
@@ -253,7 +254,7 @@ function liverySheet() {
   tile(5, () => { poly('#3f8f3a', [0, 512], [0, 380], [300, 330], [700, 400], [1024, 340], [1024, 512]); poly('#8cc63f', [0, 380], [300, 330], [700, 400], [1024, 340], [1024, 318], [700, 376], [300, 304], [0, 352]); t('Fresh Fittle', 40, 100, 144, '#2a6a2a', { f: D, wt: 700 }); t('FOODS', 46, 226, 84, '#e0601c'); disc('#d9281c', 850, 206, 74); poly('#3f8f3a', [850, 150], [806, 112], [850, 126], [894, 108]); t('eat yer greens. or doh.', 60, 446, 56, '#f6f4e6'); });
   tile(6, () => { poly('#ffd23a', [70, 30], [200, 30], [140, 190], [230, 190], [60, 470], [110, 260], [20, 260]); t('Sparks', 270, 110, 150, '#fff'); t('& Daughters', 270, 246, 110, '#fff'); t('ELECTRICAL', 274, 350, 62, '#ffd23a'); t('is it off? are yow sure? 0121 496 0340', 274, 440, 42, '#fff', { w: 720 }); });
   tile(7, () => { r('#4b2a78', 0, 0, 1024, 40); r('#4b2a78', 0, 400, 1024, 112); t('Mardy Mare', 512, 138, 164, '#4b2a78', { al: 'center', f: D, wt: 700 }); t('REMOVALS', 512, 270, 104, '#d8307a', { al: 'center' }); t("we lift it. yow moan about it.", 512, 350, 48, '#4b2a78', { al: 'center', f: S, wt: 700 }); t('pianos by arrangement, wi\' the piano   0121 496 0955', 512, 456, 42, '#fff', { al: 'center', w: 970 }); });
-  const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.premultiplyAlpha = true; x.anisotropy = 8; return x;
+  const x = new THREE.CanvasTexture(thin(c)); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.premultiplyAlpha = true; x.anisotropy = 8; return x;
 }
 
 /** The sky map knows no houses. In a street, everything reflected from low down is dark wall, so darken reflections near the horizon. Use on glossy things, before cityLight. */
@@ -319,12 +320,12 @@ async function pool(ctx) {
 }
 /** A set of cars of your own, drawn together with everybody else's. */
 export async function makeCars(ctx, capacity) {
-  if (!pools.has(ctx)) pools.set(ctx, pool(ctx)); const P = await pools.get(ctx), col = new THREE.Color();
+  if (!pools.has(ctx.W)) pools.set(ctx.W, pool(ctx)); const P = await pools.get(ctx.W), col = new THREE.Color();
   const f = { group: P.group, capacity, type: new Int8Array(capacity).fill(-1), M: new Float32Array(capacity * 16), A: new Float32Array(capacity * 4), B: new Float32Array(capacity * 4), tris: P.types.map(t => t.tris),
     set(i, type, x, y, z, h, pitch = 0, colour = 0xffffff, wheelTurn = 0, steer = 0, brake = 0, roll = 0, livery = 0) {
       const k = typeof type === 'string' ? CAR_TYPES.indexOf(type) : type, M = this.M, o = i * 16, s = sin(h), c = cos(h), sp = sin(pitch), cp = cos(pitch); this.type[i] = k;
       M[o] = c; M[o + 1] = 0; M[o + 2] = -s; M[o + 3] = 0; M[o + 4] = -s * sp; M[o + 5] = cp; M[o + 6] = -c * sp; M[o + 7] = 0; M[o + 8] = s * cp; M[o + 9] = sp; M[o + 10] = c * cp; M[o + 11] = 0; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; if (roll) { const a = cos(roll), b = sin(roll); for (let q = 0; q < 3; q++) { const X = M[o + q], Y = M[o + 4 + q]; M[o + q] = a * X + b * Y; M[o + 4 + q] = a * Y - b * X; } }
       col.setHex(colour); this.A[i * 4] = col.r; this.A[i * 4 + 1] = col.g; this.A[i * 4 + 2] = col.b; this.A[i * 4 + 3] = (i * 29 + 7) % 64; this.B[i * 4] = wheelTurn; this.B[i * 4 + 1] = steer; this.B[i * 4 + 2] = brake; this.B[i * 4 + 3] = livery; },
     hide(i) { this.type[i] = -1; }, commit() { P.pack(); } };
-  P.fleets.push(f); P.grow(); return f;
+  P.fleets.push(f); P.grow(); if (P.blob.count) P.pack(); return f;
 }

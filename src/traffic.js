@@ -1,6 +1,7 @@
 // The tram, the buses and the cars. Models first, then the road graph, then the driving.
 // Vehicles are built facing +z, y up, so their left (the kerb side in Britain) is +x. A heading h points along (sin h, cos h).
 import * as THREE from 'three';
+import { thin } from './slim.js';
 import { cityLight } from './world.js';
 import { makeCars, CAR_TYPES, CAR_SIZE, CAR_COLOURS, LIVERIES, glassMaterial, streetShine } from './cars.js';
 import roads from './roads.json';                                        // made from OpenStreetMap by dev/roads.py
@@ -194,7 +195,7 @@ const DEST = ['Edgbaston Village', 'Wolverhampton', '24  Harborne', '50  Kings H
 function signs(phone) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 64 * DEST.length; const g = c.getContext('2d'); g.fillStyle = '#050505'; g.fillRect(0, 0, c.width, c.height); g.textBaseline = 'middle'; g.textAlign = 'center';
   DEST.forEach((t, i) => { g.font = '600 46px "Arial Narrow", Arial, sans-serif'; g.fillStyle = '#ffb52e'; g.fillText(t, 256, i * 64 + 34, 490); }); g.fillStyle = 'rgba(0,0,0,.42)'; for (let i = 0; i < 512; i += 4) g.fillRect(i, 0, 1, c.height); for (let i = 0; i < c.height; i += 4) g.fillRect(0, i, 512, 1);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; const m = new THREE.MeshBasicMaterial({ map: t, color: 0xffffff }); m.color.multiplyScalar(1.7);
+  const t = new THREE.CanvasTexture(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; const m = new THREE.MeshBasicMaterial({ map: t, color: 0xffffff }); m.color.multiplyScalar(1.7);
   m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 part;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = part.xy + uv * part.zw;'); }; return m;
 }
 function materials(W) {

@@ -1,5 +1,6 @@
 // What a road collects: utility trenches filled with newer tarmac, cracks, oil, spray-can marks, inspection covers, chewing gum, leaves, road words. One picture sheet, laid on the ground as small grids that follow its shape.
 import * as THREE from 'three';
+import { thin } from './slim.js';
 import { cityLight } from './world.js';
 
 const S = 2048, CELL = { patch0: [0, 0, 512, 384], patch1: [512, 0, 512, 384], patch2: [1024, 0, 384, 384], trench: [0, 384, 1024, 256], crack0: [1024, 384, 512, 512], crack1: [1536, 384, 512, 512], oil0: [1408, 0, 320, 320], oil1: [1728, 0, 320, 320], spray0: [0, 640, 384, 192], spray1: [384, 640, 384, 192], spray2: [768, 640, 256, 192], gum: [0, 832, 512, 512], leaves: [512, 832, 512, 512], round: [1024, 896, 256, 256], square: [1280, 896, 256, 256], comms: [1536, 896, 384, 256], toby: [1920, 896, 128, 128], slow: [0, 1344, 640, 640], bike: [640, 1344, 384, 640], loading: [1024, 1152, 896, 192], clear: [1024, 1344, 896, 320], damp: [1024, 1664, 384, 384], skid: [1408, 1664, 512, 192] };
@@ -34,7 +35,7 @@ function sheet() {
   cell('bike', (w, h) => { g.strokeStyle = '#dcdad2'; g.lineCap = g.lineJoin = 'round'; g.save(); g.scale(1, 1.55); g.lineWidth = 17; for (const x of [92, 292]) { g.beginPath(); g.arc(x, 280, 72, 0, PI2); g.stroke(); } L([92, 280], [150, 170], [252, 170], [186, 280], [92, 280]); L([186, 280], [136, 132], [108, 132], [164, 132]); L([292, 280], [240, 120], [280, 112]); g.restore(); wear(w, h, 3600); });
   cell('damp', (w, h) => { for (let i = 0; i < 20; i++) { const a = R() * PI2, r = R() * w * .24, x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r, s = 40 + R() * 70, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(16,15,14,.075)'); q.addColorStop(.8, 'rgba(16,15,14,.05)'); q.addColorStop(1, 'rgba(16,15,14,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } });
   cell('skid', (w, h) => { for (const y of [56, 130]) for (let i = 0; i < 420; i++) { const x = R() * w; g.fillStyle = `rgba(10,10,10,${.2 * Math.sin(x / w * Math.PI)})`; g.fillRect(x, y + (R() - .5) * 26 + Math.sin(x * .008) * 9, 20 + R() * 40, 2); } });
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 export function decals(ctx) {

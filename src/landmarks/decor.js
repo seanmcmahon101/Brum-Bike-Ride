@@ -1,5 +1,6 @@
 // One canvas sheet for what is painted or set in: clock dials, the mosaic, cut letters. Regions are [u0, v0, u1, v1].
 import * as THREE from 'three';
+import { thin } from '../slim.js';
 const PI = Math.PI, N = 1024;
 export const NAMES = ['JAMES WATT', 'VICTORIA', 'EDWARD VII', 'THOMAS ATTWOOD', 'BISHOP GORE', 'JOSEPH PRIESTLEY', 'NELSON', 'BOULTON WATT MURDOCH', 'BURNABY', 'KHIVA 1875', 'ABU KLEA 1885', '1914 1918'];
 /** Letters: dark on nothing much; the plate behind is the stone's colour. */
@@ -15,5 +16,5 @@ export function decor(rand) {
   fig(256, 200, 1.25, '#d8d2bd', '#8c2c22'); fig(178, 232, 1.05, '#4d6b4a', '#29455f'); fig(334, 232, 1.05, '#a8683a', '#4b2f55'); fig(118, 240, .92, '#d0c7a8', '#7a3b26'); fig(394, 240, .92, '#3f6470', '#8a7a3a'); fig(66, 246, .78, '#935034', '#374f3a', 1); fig(446, 246, .78, '#cbbf9c', '#2f3f63', 1); g.fillStyle = '#35502f'; g.fillRect(0, 500, 512, 12);
   const d = g.getImageData(ox, oy, w, h), p = d.data; for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { const q = (Math.min(h - 1, y + 2) * w + x + 2) * 4, k = .72 + rand() * .5, R = p[q], G = p[q + 1], B = p[q + 2]; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const e = ((y + a) * w + x + b) * 4, m = a === 3 || b === 3 ? .55 : k; p[e] = R * m; p[e + 1] = G * m; p[e + 2] = B * m; } } g.putImageData(d, ox, oy); g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle'; NAMES.forEach((t, i) => { const [u0, v0, u1, v1] = plate(i), x = u0 * N, y = (1 - v1) * N, W = (u1 - u0) * N, H = (v1 - v0) * N; g.fillStyle = '#8d8478'; g.fillRect(x, y, W, H); g.font = '600 40px Georgia, serif'; g.letterSpacing = '4px'; g.fillStyle = 'rgba(255,250,235,.35)'; g.fillText(t, x + W / 2 + 1.5, y + H / 2 + 3.5); g.fillStyle = '#1f1a15'; g.fillText(t, x + W / 2, y + H / 2 + 2); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

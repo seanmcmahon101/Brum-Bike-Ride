@@ -2,6 +2,7 @@
 // so every house can differ without costing a draw call. Windows are holes to the eye: the ray is followed past the reveal and the glass into a room.
 import { standIn, NOSTREET } from '../paint.js';
 import * as THREE from 'three';
+import { PHONE, thin } from '../slim.js';
 import { SUNNY } from '../facade.js';
 import { cityLight } from '../world.js';
 import { random } from '../street.js';
@@ -79,7 +80,7 @@ export function sheet() {
     () => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = SG[(i * 3 + j * 5) % 7]; if ((i + j) % 2) { g.beginPath(); g.moveTo(i * 48 + 24, j * 48 + 4); g.lineTo(i * 48 + 44, j * 48 + 24); g.lineTo(i * 48 + 24, j * 48 + 44); g.lineTo(i * 48 + 4, j * 48 + 24); g.closePath(); g.fill(); g.stroke(); } } },
     () => { g.fillStyle = SG[3]; g.fillRect(0, 130, 192, 62); g.fillStyle = SG[1]; g.beginPath(); g.arc(140, 60, 28, 0, 7); g.fill(); g.stroke(); g.fillStyle = SG[5]; g.beginPath(); g.moveTo(88, 26); g.lineTo(88, 128); g.lineTo(28, 128); g.closePath(); g.fill(); g.stroke(); g.fillStyle = SG[0]; g.beginPath(); g.moveTo(20, 134); g.lineTo(130, 134); g.lineTo(108, 160); g.lineTo(44, 160); g.closePath(); g.fill(); g.stroke(); }];
   st.forEach((f, i) => cell(1280 + i * 192, 832, 192, 192, () => { g.fillStyle = '#c4cfc2'; g.fillRect(0, 0, 192, 192); g.strokeStyle = '#23262a'; g.lineWidth = 5; f(); }));
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
 }
 
 const VERT = /* glsl */`
@@ -110,7 +111,7 @@ float ed(float d, float p) { return clamp(.5 - d / p, 0., 1.); }
 vec3 scan(int l, vec2 p, vec2 size, out vec2 n) { vec2 k = vec2(1., -1.) / size; vec3 q = vec3(p * k, float(l)); n = textureGrad(uNorm, q, gx * k, gy * k).xy * 2. - 1.; return min(textureGrad(uWall, q, gx * k, gy * k).rgb / max(mix(uAvg[l], textureLod(uWall, q, 6.).rgb, .85), vec3(.01)), vec3(2.6)); }
 const vec2 LAID[3] = vec2[3](vec2(1.125, 1.05), vec2(1.012, .9), vec2(2.4, 2.925));     // metres per scan: courses of 75 mm, bricks of 225
 float grain(vec2 p) { vec2 k = vec2(1., -1.) / 1.7; return clamp((textureGrad(uWall, vec3(p * k, 3.), gx * k, gy * k).g / uAvg[3].g - 1.) * 2.2 + .5, 0., 1.); }
-vec4 pic(vec2 at, vec2 size, vec2 uv, float perM) { return textureLod(uPic, (at + 1.5 + clamp(uv, 0., 1.) * (size - 3.)) / vec2(2048., 1024.), log2(max(pm * perM, 1.))); }
+vec4 pic(vec2 at, vec2 size, vec2 uv, float perM) { return textureLod(uPic, (at + 1.5 + clamp(uv, 0., 1.) * (size - 3.)) / vec2(2048., 1024.), log2(max(pm * perM${PHONE ? ' * .5' : ''}, 1.))); }
 vec3 sq(vec3 c) { return c * c * (c * .3 + .7); }
 
 // rows of tiles or slates: q in metres, s = size of the part you see. Returns a tint; n = lean of each tile

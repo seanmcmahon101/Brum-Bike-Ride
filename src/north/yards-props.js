@@ -1,5 +1,6 @@
 // Everything that stands about: plants, bins, gnomes, gates, solid fence bars, lamp posts, signs. Models made with the Kit of src/street.js, drawn from two pools (with and without shadow).
 import * as THREE from 'three';
+import { thin } from '../slim.js';
 import { Kit, MODELS as TOWN, PLAIN, PICTURE, TINT, GLOW, TINTPIC, LEAVES } from '../street.js';
 import { cityLight } from '../world.js';
 import { glassMaterial, streetShine } from '../cars.js';
@@ -43,7 +44,7 @@ function sheet() {
   for (let i = 0; i < 16; i++) { const [x, y, w, h] = CELL.num; g.save(); g.translate(x + i * 58 + w / 2, y + h / 2 + 2); g.rotate((R() - .5) * .16); text(['7', '14', '23', '58', '102', '9A', '31', '66', '119', '8', '45', '77', '', '', '', '260'][i], 0, 0, 34 + R() * 10, '#f2f0e8', w - 4); g.restore(); } cell('polenum', (w, h) => { box('#f0c93a', 0, 0, w, h); text('No', w / 2, 30, 26, '#141416'); text('47', w / 2, 66, 30, '#141416'); text('ladder no', w / 2, 100, 11, '#141416'); });
   cell('weave', (w, h) => { box('#d8d2c4', 0, 0, w, h); for (let i = 0; i < 2400; i++) box(`rgba(${R() < .5 ? '20,16,10' : '255,250,240'},${R() * .16})`, R() * w, R() * h, 5, 2); }); cell('tartan', (w, h) => { box('#e6dfcc', 0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `hsla(${[350, 30, 200, 100][i % 4]},30%,${40 + R() * 30}%,.55)`; g.beginPath(); g.ellipse(R() * w, R() * h, 16, 10, R() * 3, 0, 7); g.fill(); } }); cell('net', (w, h) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 32; i++) { g.moveTo(i * 8, 0); g.lineTo(i * 8, h); g.moveTo(0, i * 8); g.lineTo(w, i * 8); } g.stroke(); });
   draw({ cell, text, box, disc, dir, arrow, g });
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // ---- models: near = shown in full to this distance, cut = not drawn beyond, cast = has a shadow. f(kit, glass kit, near?), +z towards the street

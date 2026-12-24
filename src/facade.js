@@ -327,6 +327,7 @@ export function wallMaterial(ctx, scans, design, show, pics) {
 
 /** The stand-in for the walls: one tone behind each window, no mirrored street, and (but for phones, which keep it) none of the three buildings that are like nothing else. */
 export const plainWalls = phone => (f, cut) => {
-  f = cut(f, 'vec3 in0 = look >= 0', '\n', 'vec3 in0 = (vec3(.05, .052, .055) + warm * (content == 3 || content == 5 ? .16 : .13 * step(hs3, lit))) * (.6 + .8 * h1(id * 77.));').replace(...NOSTREET);
+  // a phone keeps the shops, bars and offices behind the glass, a few lookups in a picture; only the rooms made up on the spot go
+  f = cut(f, 'vec3 in0 = look >= 0', '\n', 'vec3 in0 = ' + (phone ? 'look >= 0 ? inside(vec2(q.x + ox + rx, ph), e, rm, look, id * 7. + seed + rs, warm, pm, dn) : ' : '') + '(vec3(.05, .052, .055) + warm * (content == 3 || content == 5 ? .16 : .13 * step(hs3, lit))) * (.6 + .8 * h1(id * 77.));').replace(...NOSTREET);
   return phone ? f : cut(f, '  if (kind >= 8 && kind <= 10) {', '  // ---- the wall\n');
 };

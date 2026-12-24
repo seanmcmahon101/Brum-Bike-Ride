@@ -7,7 +7,7 @@ export function standIn(mat, edit) {
   l.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); s.fragmentShader = edit(s.fragmentShader, cut); }; l.customProgramCacheKey = () => key.call(mat) + '-light'; mat.userData.light = l; return mat;
 }
 /** Instead of the mirrored street: glass that is a little darker than the sky. */
-export const NOSTREET = [/if \(gRf > \.\d+\) \{ vec4 o = [^}]*\}/, 'iblRadiance = mix(iblRadiance, vec3(.2, .21, .23), gRf * .6);'];
+export const NOSTREET = [/if \(gRf > \.\d+\) \{ vec4 o = [^}]*\}/, 'iblRadiance = mix(iblRadiance, vec3(.13, .14, .16), gRf * .65);'];
 
 /** Builds the programs of each part of the city as soon as the part is there, while the next one is being made. */
 export function painter(ctx, target) {

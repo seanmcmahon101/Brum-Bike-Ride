@@ -4,6 +4,7 @@
 // Everything about a tree is in four texels of one picture, which all three read: { x, y, z, yaw } { sx, sy, lean x, lean z } { leaf colour, density } { lod, bulge, its phase, skeleton * 16 + dark * 2 + mirrored }.
 // Which tree stands where: greens-plant.js. Skeletons: greens-grow.js. Pictures: greens-paint.js.
 import * as THREE from 'three';
+import { PHONE } from '../slim.js';
 import { cityLight } from '../world.js';
 import { leafTexture, barkTexture } from './greens-paint.js';
 import { MODELS, grow } from './greens-grow.js';
@@ -13,7 +14,7 @@ import { KEEP } from './yards-survey.js';
 const shut = o => KEEP.some(([x, z, w, l]) => Math.abs(o.x - x) < w + 3 && Math.abs(o.z - z) < l + 3), solids = items => hard(items.filter(o => !shut(o)));
 export { solids, look, demo };
 
-const { PI, sin, cos, sqrt, min, max, hypot, ceil, floor } = Math, DRAWS = 4096, ROW = 64, VIEWS = 3, CELL = [128, 192], COLS = 16, FAR = 900;
+const { PI, sin, cos, sqrt, min, max, hypot, ceil, floor } = Math, DRAWS = 4096, ROW = 64, VIEWS = 3, CELL = PHONE ? [64, 96] : [128, 192], COLS = 16, FAR = 900;
 
 // ---- the parts of the shaders that all levels share
 const unpack = `

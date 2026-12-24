@@ -1,6 +1,7 @@
 // The back streets: lamps, festoons, cafe tables, planters, bins, deliveries, signs, roadworks and scaffolding, set out by rule from the street lines, the kerbs, the walls and the shops.
 // Everything that stands on the ground is one BatchedMesh with a near and a far model per kind (see furnish() in street.js). Wires and bulbs are two small meshes of their own. Vans and cabs come from cars.js.
 import * as THREE from 'three';
+import { thin } from './slim.js';
 import { Kit, material, furnish, random, MODELS as STREET, PLAIN, TINT, GLOW, TINTPIC, LEAVES, CLOTH } from './street.js';
 import { makeCars, CAR_SIZE, LIVERIES } from './cars.js';
 import { KINDS } from './signs.js';
@@ -75,7 +76,7 @@ function sheet() {
   cell('brew', (w, h) => { box('#1f4a3c', 0, 0, w, h); g.strokeStyle = '#d8b45a'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10); text("Kev's Coffee", w / 2, 38, 36, '#f6efdc', w - 24); text('strong enough to trot a mouse on', w / 2, 72, 16, '#d8b45a', w - 24); });
   cell('fruit', (w, h) => { box('#f0e6c8', 0, 0, w, h); g.strokeStyle = '#a8231b'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); text('Pound a Bowl', w / 2, 38, 38, '#a8231b', w - 24); text("two pound since Tuesday, sorry bab", w / 2, 72, 16, '#1f4a3c', w - 24); });
   PLACES.forEach(([n, x, z], i) => cell('way' + i, (w, h) => { box('#15171a', 0, 0, w, h); g.strokeStyle = '#d8b45a'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); text(n, w / 2, h / 2 + 2, 30, '#f4f0e2', w - 26); }));
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // ---------------------------------------------------------------- models: f(kit, glass kit, near?). +z is the front, x the length, y = 0 the ground. size = half length, half depth of the footprint; r (and wide / long) = what it does to a front wheel
@@ -401,7 +402,7 @@ export async function create(ctx) {
   // ---- draw it
   for (const i of holes) W.mask.d[i] = 0;                                         // only now: W.y() reads the same grid
   const map = sheet(); mark('sheet'); const [mat, depthMat] = material(W, map), F = furnish(ctx, MODELS, put, mat, depthMat, { kit: () => new Kit(CELLS, SHEET), opacity: .3 }); group.add(...F.meshes); mark('models');
-  const fleet = await makeCars(ctx, cars.length); group.add(fleet.group); cars.forEach((c, i) => fleet.set(i, c.type, c.x, c.y, c.z, c.h, c.pitch, c.colour, c.turn, c.steer, 0, c.roll, c.livery)); fleet.commit?.(); mark('vans');
+  const fleet = await makeCars(ctx, cars.length); if (!fleet.group.parent) group.add(fleet.group); cars.forEach((c, i) => fleet.set(i, c.type, c.x, c.y, c.z, c.h, c.pitch, c.colour, c.turn, c.steer, 0, c.roll, c.livery)); fleet.commit?.(); mark('vans');
   const uView = { value: new THREE.Vector2(1, 1) }; group.add(flex(wires, uView), bulbs(glow, uView)); mark('wires'); console.log('lanes parts', JSON.stringify(stats), JSON.stringify(count), put.length + ' things', glow.length + ' bulbs', cars.length + ' vehicles');
   // put is read by people.js, which seats people on every 'chair' and 'wicker': [model, x, y, z, yaw, ...], a chair is entered from its +z side
   let tick = 0; return { group, fleet, put, cars, lanes, posts, stats, count, grid: { d: grid, n: GN, x0: G0, cell: CELL }, update() { F.update(); ctx.renderer.getDrawingBufferSize(uView.value); if (tick++ % 12 === 0) fleet.commit?.(); } };

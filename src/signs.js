@@ -1,5 +1,6 @@
 // Shops: invented names, the sign and window-display pictures, and the shopfront joinery.
 import * as THREE from 'three';
+import { thin } from './slim.js';
 export const rng = s => { let a = (s * 2654435761) >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
 // Every name is made up. "|" starts a small second line.
@@ -104,7 +105,7 @@ export function displays(phone) {
     empty() { box('rgba(216,214,205,.93)', 0, 0, w, 256); g.globalAlpha = .4; for (let i = 0; i < 90; i++) { g.strokeStyle = pick(['#fff', '#b4b1a6']); g.lineWidth = 9 + R() * 12; g.beginPath(); const x = R() * w, y = R() * h; g.arc(x, y, 16 + R() * 34, R() * 6, R() * 6 + 2); g.stroke(); } g.globalAlpha = 1; poster(70, 50, 66, 92, '#f6f3ea', '#333'); poster(150, 64, 52, 74, '#f0e64a', '#222'); poster(330, 58, 90, 60, '#c8242b'); },
   };
   KINDS.forEach((k, i) => { if (!draw[k]) return; g.save(); g.beginPath(); g.translate((i % 4) * w, ((i / 4) | 0) * h); g.rect(0, 0, w, h); g.clip(); draw[k](); g.restore(); });   // the last cell stays empty
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
 }
 
 // The far side of a street for reflections. One strip spans 88 m. The wall shader places it at the measured distance to the facing wall and clips it at roof level.
@@ -266,7 +267,9 @@ const HEAVY = '900 1px "Arial Black", Arial, sans-serif';
 export const ROOMS = ['restaurant', 'bar', 'cafe', 'gym', 'hair', 'lobby', 'show', 'work', 'art', 'wash', 'bikes', 'noodle', 'play', 'office', 'clothes', 'shell'];
 export const VINYL = ['none', 'white', 'dots', 'hours', 'soon', 'posters', 'reeds'];
 /** One picture: 16 back walls, 16 cut-outs, 12 floors and ceilings, 6 things on the glass. The layout is known to facade.js. */
-export function rooms(phone) {
+let room; /** One picture for the centre and the north. */
+export const rooms = phone => room ??= drawRooms(phone);
+function drawRooms(phone) {
   const z = phone ? .5 : 1, W = 3072, HH = 2816, c = new OffscreenCanvas(W * z, HH * z), g = c.getContext('2d'), R = rng(91); g.scale(z, z);
   const cell = (x, y, w, h, m, f) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.scale(w / m, w / m); f(brush(g, m * h / w, R, m)); g.restore(); };
   const bottles = (k, x, y, w, s = 1) => { for (let u = x; u < x + w - .05; u += .085 * s + R() * .05) { const h = (.2 + R() * .1) * s, f = k.pick(['#a8641e', '#2f6a3a', '#d8a04a', '#e4dcc8', '#7d2620', '#3d5a72', '#c4cfc8']); k.b(f, u, y, .065 * s, h, .015); k.b(f, u + .02 * s, y + h, .025 * s, .07 * s); k.b('#fff6', u + .008, y + h * .3, .02, h * .4); } };

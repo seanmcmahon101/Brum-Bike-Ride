@@ -128,7 +128,7 @@ function standing(W) {
 
 export async function create(ctx) {
   const { W } = ctx, B = standing(W), group = new THREE.Group(), t0 = performance.now(), marks = {}, mark = k => marks[k] = Math.round(performance.now() - t0);
-  const scanning = wallScans(ctx), atlas = signAtlas(ctx.phone), show = displays(ctx.phone), pics = rooms(ctx.phone);
+  const scanning = ctx.wallScans ??= wallScans(ctx), atlas = signAtlas(ctx.phone), show = displays(ctx.phone), pics = rooms(ctx.phone);
   const hub = l => Math.min(...l.flatMap(p => p.map((v, i) => i % 2 ? 1e9 : Math.hypot(v - 40, p[i + 1] - 60)))), named = Object.entries(W.names.streets).filter(([n]) => !/tunnel|flyover/i.test(n)).sort((a, c) => hub(a[1]) - hub(c[1])).slice(0, 80), art = streetArt(ctx.phone, named.map(n => n[0])); mark('signs');
   const { x0, z0, w: ww, h: hh } = W.meta, tiles = new Map(), rows = [];
   const tile = (x, z) => { const k = ((x - x0) / TILE | 0) + ((z - z0) / TILE | 0) * 64; let t = tiles.get(k); if (!t) tiles.set(k, t = { wall: new Quads(WALL), trim: new Trim() }); return t; };

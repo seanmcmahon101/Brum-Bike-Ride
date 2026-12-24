@@ -4,7 +4,7 @@ import { loadWorld } from './world.js';
 import { daylight, sky as heaven } from './daylight.js';
 import { horizon } from './horizon.js';
 import { readNorth, openNorth } from './north.js';
-import { painter } from './paint.js'; import { slim } from './slim.js'; import { reach } from './reach.js'; import { warm } from './warm.js';
+import { painter } from './paint.js'; import { slim, thin } from './slim.js'; import { reach } from './reach.js'; import { warm } from './warm.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view'), cover = document.getElementById('cover');
 const say = t => { const p = cover?.querySelector('p'); if (p) p.textContent = t; };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -14,7 +14,7 @@ const phone = matchMedia('(pointer: coarse)').matches; let ratio = Math.min(devi
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .06, 5000); scene.fog = new THREE.FogExp2(0xb4c3d0, .0006);
 const loader = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 /** A picture from public/tex, repeating. colour = true for albedo pictures. */
-const load = async (f, colour = false) => { const t = await loader.loadAsync(import.meta.env.BASE_URL + 'tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const load = async (f, colour = false) => { const t = await loader.loadAsync(import.meta.env.BASE_URL + 'tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (colour) t.colorSpace = THREE.SRGBColorSpace; if (t.image.width > 512) t.image = thin(t.image); return t; };
 const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), kits = import.meta.glob('./north/{decks,houses,big,sights,yards,greens}.js'), only = q.get('only')?.split(',');
 const ctx = { THREE, renderer, scene, camera, load, q, phone, shadowFar: { value: new THREE.Vector2(70, 100) }, mods: {}, lite: q.has('lite'), player: { pos: new THREE.Vector3(), heading: 0, speed: 0, started: false }, errors: [] }; window.__ctx = ctx;
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 68; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();

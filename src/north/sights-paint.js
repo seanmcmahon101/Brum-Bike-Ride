@@ -1,5 +1,6 @@
 // One material for all the real buildings: a second number at every corner says what it is made of, so a whole church is one draw call. Stone, brick and slate come from the scans (one stack of pictures), the rest is worked out in the shader.
 import * as THREE from 'three';
+import { thin } from '../slim.js';
 import { cityLight } from '../world.js';
 import { Mould } from '../landmarks/kit.js';
 export const KIND = { stone: 0, brick: 1, slate: 2, tile: 3, plain: 4, glass: 5, gold: 6, sheet: 7, louvre: 8, faience: 9, roof: 10, bands: 11 };
@@ -17,7 +18,7 @@ function sheet() {
   NAMES.forEach((t, i) => { const x = (i & 1) * 512, y = 256 + (i >> 1) * 80; reg(t, x + 2, y + 2, 508, 76); g.fillStyle = look[i][1]; g.fillRect(x, y, 512, 80); g.font = `${i === 2 || i === 7 ? 700 : 600} 50px ${i === 2 || i === 7 ? 'Arial' : 'Georgia'}, serif`; g.letterSpacing = '5px'; const w = g.measureText(t).width; g.save(); g.translate(x + 256, y + 42); g.scale(Math.min(1, 480 / w), 1); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(t, 2, 3); g.fillStyle = look[i][0]; g.fillText(t, 0, 0); g.restore(); });
   { // arms: a shield in a wreath, all in stone colours; no real arms are copied
     reg('arms', 0, 600, 200, 200); g.fillStyle = '#a08f70'; g.fillRect(0, 600, 200, 200); g.strokeStyle = '#6d5f47'; g.lineWidth = 14; g.beginPath(); g.arc(100, 700, 78, 0, 7); g.stroke(); g.strokeStyle = '#c9b993'; g.lineWidth = 5; for (let i = 0; i < 26; i++) { const a = i * PI / 13; g.beginPath(); g.moveTo(100 + Math.cos(a) * 68, 700 + Math.sin(a) * 68); g.lineTo(100 + Math.cos(a + .2) * 90, 700 + Math.sin(a + .2) * 90); g.stroke(); } g.fillStyle = '#7e2a20'; g.beginPath(); g.moveTo(58, 655); g.lineTo(142, 655); g.lineTo(142, 705); g.quadraticCurveTo(138, 745, 100, 760); g.quadraticCurveTo(62, 745, 58, 705); g.fill(); g.fillStyle = '#c9b993'; g.fillRect(94, 655, 12, 100); g.fillRect(58, 692, 84, 12); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 /** Six scans as two stacks: colour as it is and bumps, 0 stone, 1 brick, 2 slate. */
 async function stacks(ctx) {

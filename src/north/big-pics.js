@@ -1,6 +1,6 @@
 // Pictures for the big buildings of the north: every name (all made up), the window displays, and the doors, shutters, notices and pub signs. Drawn once, shared by all.
 import * as THREE from 'three';
-import { once } from '../slim.js';
+import { once, thin } from '../slim.js';
 import { displays, rng } from '../signs.js';
 
 // what a shop looks like: its display (cells of windows() below), the room behind (ROOMS in signs.js, from 1), what is stuck on the glass (VINYL), which fronts suit it (big-shop.js), [paintwork, fascia, lettering]
@@ -117,7 +117,7 @@ export function names(phone) {
 
 /** Window displays, 4 x 8 cells of 4 m by 2 m: the fifteen of the city centre, then sixteen for a suburb. */
 export function windows(phone) {
-  const w = 512, h = 256, c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d'), R = rng(61), pick = a => a[R() * a.length | 0], hue = (s, l) => `hsl(${R() * 360 | 0} ${s}% ${l}%)`; g.drawImage(displays(phone).image, 0, 0);
+  const w = 512, h = 256, c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d'), R = rng(61), pick = a => a[R() * a.length | 0], hue = (s, l) => `hsl(${R() * 360 | 0} ${s}% ${l}%)`; g.drawImage(displays(phone).image, 0, 0, 2048, 1024);
   const b = (f, x, y, a, e, r = 0) => { g.fillStyle = f; if (r) { g.beginPath(); g.roundRect(x, y, a, e, r); g.fill(); } else g.fillRect(x, y, a, e); }, o = (f, x, y, r, s = 1) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, r, r * s, 0, 0, 7); g.fill(); }, t = (s, x, y, z, f = '#fff', font = 'bold') => { g.fillStyle = f; g.font = `${font} ${z}px Arial`; g.textAlign = 'center'; g.fillText(s, x, y); };
   const card = (x, y, a, e, f, s, i = '#fff') => { b('#0004', x + 3, y + 3, a, e); b(f, x, y, a, e); if (s) s.split('/').forEach((l, j, q) => t(l, x + a / 2, y + e * (j + .75) / (q.length + .3), Math.min(e / (q.length + .6), a / Math.max(l.length, 3) * 1.5), i)); }, shelf = (y, f = '#cfcfc9') => b(f, 0, y, w, 5);
   const draw = [
@@ -138,7 +138,7 @@ export function windows(phone) {
     () => { b('#5a4a58', 0, 0, w, 256); for (let x = 0; x < w; x += 14) b('#6a5868', x, 0, 7, 256); b('#d8d4ca', 60, 170, 110, 60); b('#eeeae0', 76, 120, 78, 54, 26); b('#d8d4ca', 340, 170, 110, 60); b('#3a3a40', 356, 112, 78, 62, 30); o('#f4f0e8', 250, 170, 34, .9); for (let i = 0; i < 26; i++) o(pick(['#f8f4ec', '#e8d8e4', '#8aa888']), 250 + (R() - .5) * 70, 160 + (R() - .5) * 46, 7); b('#c8b890', 238, 194, 24, 40); },
     () => { b('#22252a', 0, 0, w, 256); card(10, 12, 150, 200, '#b8201c', 'JOIN/BEFORE/YOU SIT/DOWN'); card(176, 12, 150, 200, '#ffe14a', 'FIRST/WEEK/FREE*', '#1a1a1a'); card(342, 12, 158, 200, '#2a5fa8', '*THEN/NOT/FREE'); }];
   draw.forEach((f, i) => { const k = i + 16; g.save(); g.beginPath(); g.translate(k % 4 * w, (k >> 2) * h); g.rect(0, 0, w, h); g.clip(); f(); g.restore(); });
-  const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; return once(x);
+  const x = new THREE.CanvasTexture(thin(c)); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; return once(x);
 }
 
 /** Doors, shutters, hoardings, pub signs, notices. at(name, i) gives the corners the way trim wants them. */
@@ -169,6 +169,6 @@ export function pictures(phone) {
   put('crate', [fruit('#d8322a', '#e85a3a', '#e8a01e', '#f0b83a'), fruit('#5a9a2a', '#7ab83a', '#e8d03a', '#d8c02a'), fruit('#7a3a7a', '#5a2a5a', '#c86a2a', '#e08a3a'), fruit('#c8a06a', '#a8804a', '#d8482a', '#b8321e'), () => { b('#2f6a3a', 0, 0, 256, 128); for (let i = 0; i < 160; i++) o(['#e84a6a', '#f4d03a', '#f4f0e8', '#b04ac8', '#3f8a44'][R() * 5 | 0], R() * 256, R() * 128, 6 + R() * 4); }, () => { b('#4a4c50', 0, 0, 256, 128); for (let i = 0; i < 8; i++) b(['#c8322a', '#2a6ab8', '#e8c020', '#3a8a4a'][i % 4], 6 + i * 31, 10, 26, 108, 4); }, () => { b('#101214', 0, 0, 256, 128); for (let i = 0; i < 6; i++) { o('#26282c', 22 + i * 42, 64, 20, 2.6); o('#0a0a0c', 22 + i * 42, 64, 10, 2.6); } }, () => { b('#8a8f92', 0, 0, 256, 128); for (let i = 0; i < 30; i++) b('#0003', i * 9, 0, 3, 128); }]);
   const bill = (f, e, a, s, d) => () => { b(f, 0, 0, 128, 160); d(); t(a, 64, 112, Math.min(34, 180 / a.length), e, '900'); t(s, 64, 138, Math.min(13, 215 / s.length), e); };
   put('bill', [bill('#e4572e', '#fdf6e6', 'BRASS', 'every Thursday regardless', () => { o('#f3a712', 64, 52, 34); o('#e4572e', 64, 52, 20); o('#1b1f38', 64, 52, 10); }), bill('#1b1f38', '#f3a712', 'BINGO', 'eyes down, chins up', () => { for (let i = 0; i < 9; i++) o('#fdf6e6', 34 + i % 3 * 30, 22 + (i / 3 | 0) * 26, 10); }), bill('#2f8f83', '#fdf6e6', 'JUMBLE', 'no refunds, no eye contact', () => { p('#fdf6e6', 30, 80, 40, 20, 90, 20, 100, 80); }), bill('#fdf6e6', '#c8323c', 'LOST CAT', "he's not bothered", () => { o('#333', 64, 52, 26); p('#333', 42, 44, 46, 14, 62, 32); p('#333', 86, 44, 82, 14, 66, 32); }), bill('#d8a1b4', '#29335c', 'KEEP FIT', 'or keep sitting', () => { for (let i = 0; i < 3; i++) { o('#29335c', 36 + i * 28, 24, 8); b('#29335c', 30 + i * 28, 34, 12, 44, 5); } }), bill('#f0c02c', '#1b1f38', 'WE BUY', 'any owd tranklements', () => t('?', 64, 78, 80, '#1b1f38', '900')), bill('#29335c', '#fdf6e6', 'CIRCUS', 'one tent, some peril', () => { for (let i = 0; i < 6; i++) p(i % 2 ? '#fdf6e6' : '#c8323c', 64, 10, 16 + i * 16, 80, 32 + i * 16, 80); }), bill('#efe9dc', '#2f5a48', 'ALLOTMENT', 'show · marrows · grudges', () => { o('#3f7a3a', 64, 52, 44, .4); o('#7ab05a', 64, 48, 36, .22); })]);
-  const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 8;
+  const x = new THREE.CanvasTexture(thin(c)); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 8;
   return { texture: once(x), at(n, i, ch = 255) { const [a, e, per, y0] = S[n], X = i % per * a, Y = y0 + (i / per | 0) * e, q = 1.5; return { ch, u0: (X + q) / W, u1: (X + a - q) / W, v0: (Y + q) / H, v1: (Y + e - q) / H }; } };
 }

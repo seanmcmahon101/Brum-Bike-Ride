@@ -1,5 +1,8 @@
-// one view, several lighting settings side by side
-import puppeteer from 'puppeteer-core';
-const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage(); await p.setViewport({ width: 960, height: 540 }); await p.goto('http://localhost:5199/?' + process.argv[2]); await p.waitForFunction('window.__ready', { timeout: 60000 }); await new Promise(r => setTimeout(r, 900));
-const V = [[6, 1.15, 4.6, .85, .00085], [6, 1.0, 7.5, .6, .0006], [4, .72, 5.2, .6, .0006], [7, .8, 4.4, .55, .0006]]; let i = 0;
-for (const [tm, ex, sun, env, fog] of V) { await p.evaluate((tm, ex, sun, env, fog) => { const c = window.__ctx; c.renderer.toneMapping = tm; c.renderer.toneMappingExposure = ex; c.sun.intensity = sun; c.scene.environmentIntensity = env; c.scene.fog.density = fog; c.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }, tm, ex, sun, env, fog); await new Promise(r => setTimeout(r, 2500)); await p.screenshot({ path: `dev/out/look${i++}.png` }); } await b.close();
+// node dev/look.mjs <out.jpg> x,z,height,yaw,pitch [more views]   Still pictures on the pretend phone in one go: <out>-0.jpg and so on. BASE picks the build; OLD=1 for one from before the parts came one after the other.
+import puppeteer from 'puppeteer-core'; const [out, ...vs] = process.argv.slice(2), b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const p = await b.newPage(); p.on('pageerror', e => console.log('error', e.message)); await p.setViewport({ width: 390, height: 780, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }); await p.goto((process.env.BASE ?? 'http://127.0.0.1:5299/') + '?view=' + vs[0]);
+  await p.waitForFunction(process.env.OLD ? 'window.__ready' : 'window.__whole', { timeout: 80000, polling: 250 });
+  for (const [i, v] of vs.entries()) { const t = Date.now(); await p.evaluate(async v => { __ctx.view = v; const end = performance.now() + 5000, raf = () => new Promise(r => requestAnimationFrame(r)); for (let k = 0; k < 20; k++) await raf(); while (!__ctx.north.settled && performance.now() < end) await raf(); for (let k = 0; k < 40; k++) await raf(); }, v.split(',').map(Number)); await p.screenshot({ path: out.replace('.jpg', `-${i}.jpg`), type: 'jpeg', quality: 88 }); console.log(v, Date.now() - t + ' ms'); }
+  console.log('errors', await p.evaluate(() => __ctx.errors));
+} finally { await b.close(); }

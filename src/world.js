@@ -1,6 +1,7 @@
 // The baked city: loads public/world and answers "how high is the ground here, and what is it?"
 import * as THREE from 'three';
 import { realise } from './brum.js';
+import { thin } from './slim.js';
 const base = import.meta.env.BASE_URL + 'world/';
 const json = f => fetch(base + f).then(r => r.json()), bin = f => fetch(base + f).then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 export const KERB = .11;
@@ -9,11 +10,12 @@ async function pixels(f) {
   const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
   const d = g.getImageData(0, 0, b.width, b.height).data, o = new Uint8Array(b.width * b.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return { w: b.width, h: b.height, d: o };
 }
-async function picture(f) {
-  const t = await new THREE.TextureLoader().loadAsync(base + f); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+/** soft: light and wide patches, blurred when they were made. A phone gets those at 1 m a point, the kerbs always at half a metre. */
+async function picture(f, soft) {
+  const t = await new THREE.TextureLoader().loadAsync(base + f); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; if (soft) t.image = thin(t.image); return t;
 }
 export async function loadWorld() {
-  const [beds, sites, meta, blocks, things, names, tram, hb, gb, mask, texA, texB, texC] = await Promise.all([json('beds.json'), json('sites.json'), json('meta.json'), json('buildings.json'), json('things.json'), json('names.json'), json('tram.json'), bin('height.binz'), bin('ground.binz'), pixels('mask.png'), picture('ground-a.webp'), picture('ground-b.webp'), picture('ground-c.webp')]);
+  const [beds, sites, meta, blocks, things, names, tram, hb, gb, mask, texA, texB, texC] = await Promise.all([json('beds.json'), json('sites.json'), json('meta.json'), json('buildings.json'), json('things.json'), json('names.json'), json('tram.json'), bin('height.binz'), bin('ground.binz'), pixels('mask.png'), picture('ground-a.webp'), picture('ground-b.webp', true), picture('ground-c.webp', true)]);
   const hs = new Uint16Array(hb), { x0, z0, cell, nx, nz } = meta, H = Float32Array.from(hs, v => v / 500), row = nx + 1;
   /** Height of the bare land (road level), exactly as the ground mesh has it. y = 0 is meta.base metres above the sea. */
   function ground(x, z) {
