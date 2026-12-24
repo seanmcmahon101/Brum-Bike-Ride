@@ -16,7 +16,7 @@ const COPE = [['conc', 0xd6d2c8], ['conc', 0xb5b0a4], ['conc', 0xf1eee4], ['ston
 const WOOD = [0xa87f52, 0x8c6a48, 0x9c9384, 0x7b776e, 0x6b4a30, 0x5a5148, 0x4f5a4a, 0xb98f5e, 0x7d776c, 0x4a3f36];
 const PAINT = [0xf2f0e8, 0xf2f0e8, 0xe4dcc4, 0x8aa091, 0x4c5b62, 0x2f4a3a, 0x9db4bd, 0x6b5a48, 0xb9c4a8, 0x23282b];
 const IRON = [0x1b1d1f, 0x17191b, 0x25302a, 0x4a1d1c, 0x1d2a3d, 0xe6e6e0, 0x5a5e60];
-const PRIVET = [0x84935a, 0x788b54, 0x8f9860, 0xa39c56, 0x6d8052, 0x869062], LAUREL = [0x6e8a4c, 0x7a9454, 0x5f7c46], CONIF = [0x5f7349, 0x6b7c52, 0x808856, 0x52684c], BEECH = [0x8a5a3c, 0x7c3f3a, 0x857a52, 0x7f8a5a];
+const PRIVET = [0x747b5b, 0x6b7455, 0x7c7f60, 0x867f5b, 0x636b52, 0x767a60], LAUREL = [0x64724f, 0x6e7a57, 0x586648], CONIF = [0x576049, 0x616851, 0x6f7256, 0x4e5949], BEECH = [0x6f5443, 0x64423f, 0x6f6753, 0x707459];
 const BLOCK = [0xb06a4e, 0x9a5a44, 0x6c6a68, 0x55555a, 0xc2a074, 0xb58d62, 0xa3785e, 0x8d857a, 0xcbb692, 0x7a5a4c], TAR = [0x9a9a9a, 0x7c7c7e, 0xb4b0aa, 0xa06050], GRAV = [0xd9c39a, 0xcfc8ba, 0xb7a58a, 0xe6dfcf, 0xa9a39a, 0xc9a98a], SLAB = [0xf0ebe0, 0xd8d2c4, 0xe8cfb8, 0xbdb8ac, 0xe5dcc2, 0xc9a99a], CONC = [0xe6e2d6, 0xcac5b8, 0xb0aba0], CRAZY = [0xf2e6cf, 0xe0d8c8, 0xd9c4ac, 0xc9cdd0], LAWN = [0xb6bf86, 0xa9b479, 0xc2bd86, 0x9caa72, 0xbab180], SOIL = [0xb39a80, 0x9a8068, 0x8a7460];
 export const CARS = [...CAR_COLOURS, 0x6b1f2a, 0x1f5b3a, 0xc9a92e, 0x5b3a78, 0xb86a86, 0x2a8aa5, 0x8a5a34, 0x9fb7c4];
 const NEUTRAL = [0xe9eaea, 0xdfe2e4, 0x9ea4a9, 0x7c8287, 0x565c62, 0x3a3f45, 0x17191c, 0x0f1113, 0x1f2d4a, 0x2f4f7c, 0x8d9aa8];
@@ -36,8 +36,8 @@ function deal(age, n, street) { const D = DECK[age], b = floor(n / D.length), k 
 /** where along the street, counted in plots, and which street: from the place alone, with the direction rounded so that a gentle bend does not lose count */
 function along(q) { const a = round(q.yaw / (PI / 8)), t = a * PI / 8, c = cos(t), s = sin(t); return [floor((q.x * c - q.z * s) / (q.k === 'terrace' ? 4.2 : 5.6)), hash(a & 15, round((q.x * s + q.z * c) / 40), 7)]; }
 
-/** A pair of semis is two gardens with two owners. */
-export function halves(it) { if (it.w < 10.4 || it.k !== 'semi') return [it]; const c = cos(it.yaw), s = sin(it.yaw), d = it.w / 4, y0 = land(it.x, it.z); return [-1, 1].map(e => { const x = it.x + e * d * c, z = it.z - e * d * s; return { ...it, x, z, y: it.y + land(x, z) - y0, w: it.w / 2, s: (it.s ^ (e > 0 ? 0x5bd1 : 0)) & 65535, side: e }; }); }
+/** A pair of semis is two gardens with two owners; where the map gives a whole row as one plot, everybody in it gets a garden. */
+export function halves(it) { const n = it.w > 26 ? round(it.w / 8) : it.w >= 10.4 && it.k === 'semi' ? 2 : 1; if (n === 1) return [it]; const c = cos(it.yaw), s = sin(it.yaw), y0 = land(it.x, it.z), out = []; for (let i = 0; i < n; i++) { const d = it.w * ((i + .5) / n - .5), x = it.x + d * c, z = it.z - d * s; out.push({ ...it, x, z, y: it.y + land(x, z) - y0, w: it.w / n, s: (it.s ^ i * 0x5bd1) & 65535, side: i % 2 ? 1 : -1 }); } return out; }
 
 const pick = (R, a) => a[floor(R() * a.length)];
 /** colour a little off: nobody's paint is quite the neighbour's */
@@ -48,7 +48,7 @@ function off(R, hex, d = .08) { const k = 1 + (R() - .5) * 2 * d, w = (R() - .5)
 export const CLIMB = .115, RISE = .165, TREAD = .28;
 class Level {
   constructor(q) {
-    const { w, f } = q, c = cos(q.yaw), s = sin(q.yaw), nu = this.nu = max(1, ceil(w / 1.5)), nv = this.nv = max(1, ceil(f / 1.2)), g = this.g = new Float32Array((nu + 1) * (nv + 1)), y0 = land(q.x, q.z); this.w = w; this.f = f; this.q = q; this.c = c; this.s = s; this.y0 = y0; this.cut = 0;
+    const { w, f } = q, c = cos(q.yaw), s = sin(q.yaw), nu = this.nu = min(48, max(1, ceil(w / 1.5))), nv = this.nv = max(1, ceil(f / 1.2)), g = this.g = new Float32Array((nu + 1) * (nv + 1)), y0 = land(q.x, q.z); this.w = w; this.f = f; this.q = q; this.c = c; this.s = s; this.y0 = y0; this.cut = 0;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = -w / 2 + w * i / nu, v = f * j / nv; g[j * (nu + 1) + i] = land(q.x + u * c - v * s, q.z - u * s - v * c) - y0; }
     this.H = this.fill(0, nv); this.L = null; let d = 0; for (let i = 0; i <= nu; i++) d = max(d, this.H[nv * (nu + 1) + i] - g[nv * (nu + 1) + i]); this.fall = d;
   }
@@ -103,10 +103,10 @@ const REST = { vic: [['slab', SLAB, 3], ['conc', CONC, 2], ['gravel', GRAV, 3], 
 const deck = (R, l) => { let t = 0; for (const e of l) t += e[2]; t *= R(); for (const e of l) if ((t -= e[2]) <= 0) return [e[0], off(R, pick(R, e[1]), .07)]; return [l[0][0], l[0][1][0]]; };
 const SPECIES = ['bush', 'ball', 'rose', 'lav', 'hydr', 'phorm', 'cone', 'flowers', 'daisy', 'fern', 'bush', 'flowers', 'heath'];
 
-/** Which shape stands n-th in a row: eight dealt out again and again in the order of that street, the eighth being somebody's van or taxi. So never three of a kind among eight. */
-export function dealt(n, street) { const R = rnd(street), d = ['hatch', 'city', 'suv', 'estate', 'hatch', 'city', 'suv', 'x']; for (let i = 7; i > 0; i--) { const j = floor(R() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } const t = d[(n % 8 + 8) % 8]; return t === 'x' ? pick(rnd(hash(n, street, 4)), ['van', 'lwb', 'estate', 'van', 'cab', 'drop', 'luton', 'estate']) : t; }
+/** Which shape stands n-th in a row: eleven dealt out again and again in the order of that street, never more than two of a kind, the odd ones being vans and taxis. */
+export function dealt(n, street) { const R = rnd(street), d = ['hatch', 'city', 'suv', 'estate', 'hatch', 'city', 'suv', 'estate', 'van', 'x', 'x']; for (let i = 10; i > 0; i--) { const j = floor(R() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } const t = d[(n % 11 + 11) % 11]; return t === 'x' ? pick(rnd(hash(n, street, 4)), ['lwb', 'cab', 'suv', 'lwb', 'cab', 'drop', 'luton', 'city']) : t; }
 /** What it looks like. Mostly white, grey and black. `place` counts along the street: there are 64 number plates, and the same one must not stand twice in sight. Returns [type, colour, trim, seed 0-63, livery] */
-export function carOf(R, drive, type = 'hatch', place = 0) { if (drive && (type === 'luton' || type === 'drop')) type = 'van'; const q = R(), big = type === 'lwb' || type === 'luton' || type === 'drop'; return [type, big ? pick(R, [0xeceeed, 0xeceeed, 0xe4e6e6, 0x5d6268, 0x16181b, 0x27477f]) : type === 'cab' ? (q < .8 ? 0x0b0c0d : 0x2a3138) : type === 'van' && q < .5 ? 0xe4e6e6 : off(R, q < .6 ? pick(R, NEUTRAL) : CARS[floor((q - .6) / .4 * CARS.length)], .06), floor(R() * 5), (place % 64 + 64) % 64, big && R() < .5 ? 1 + floor(R() * 8) : 0]; }
+export function carOf(R, drive, type = 'hatch', place = 0) { if (drive && (type === 'luton' || type === 'drop')) type = 'van'; const q = R(), big = type === 'lwb' || type === 'luton' || type === 'drop'; return [type, big ? off(R, pick(R, [0xeceeed, 0xeceeed, 0xe4e6e6, 0x5d6268, 0x16181b, 0x27477f]), .05) : type === 'cab' ? off(R, q < .7 ? 0x101214 : q < .85 ? 0x2a3138 : 0x4a1f24, .1) : type === 'van' && q < .5 ? 0xe4e6e6 : off(R, q < .6 ? pick(R, NEUTRAL) : CARS[floor((q - .6) / .4 * CARS.length)], .06), floor(R() * 5), (place % 64 + 64) % 64, big && R() < .5 ? 1 + floor(R() * 8) : 0]; }
 /** cars of one class differ by a few centimetres: width, height, length of the five trims */
 export const TRIM = [[1, 1, 1], [.985, .99, .97], [1.01, 1.02, 1.025], [1, .98, 1.03], [1.01, 1.03, .98]];
 
@@ -115,7 +115,7 @@ export function plan(q, right) {
   const o = { q, w, f, c: L.c, s: L.s, L, rects: [], cars: [], far: [], near: [], lawns: [], islands: [], steps: [], sig: '', home }, occ = [];
   const U = d => ds < 0 ? -hw + d : hw - d, span = (a, b) => ds < 0 ? [-hw + a, -hw + b] : [hw - b, hw - a];      // d counts from the drive's side
   const rect = (d0, d1, v0, v1, m, tint, opt) => { if (d1 - d0 > .06 && v1 - v0 > .06) { const [a, b] = span(d0, d1); o.rects.push({ u0: a, u1: b, v0, v1, m, tint, ...opt }); } };
-  const put = (list, name, u, v, yaw = 0, scale = 1, tint = 0xffffff, r = 0, lift = .05) => { if (r) { for (const c of occ) if (hypot(c[0] - u, c[1] - v) < c[2] + r) return false; occ.push([u, v, r]); } o[list].push([name, u, v, yaw, scale, tint, lift]); return true; };
+  const put = (list, name, u, v, yaw = 0, scale = 1, tint = 0xffffff, r = 0, lift = .05) => { if (kind === 'sleepers' && v > 0 && v < .85 && lift < .15) return false; if (r) { for (const c of occ) if (hypot(c[0] - u, c[1] - v) < c[2] + r) return false; occ.push([u, v, r]); } o[list].push([name, u, v, yaw, scale, tint, lift]); return true; };
 
   // ---- the front boundary, dealt along the street
   const kind = deal(age, n, street), fb = o.front = boundary(R, kind, age, home); if (small && fb.hedge) fb.hedge.th = min(fb.hedge.th, .5); if (f < 1.3 && /privet|laurel|conifer|box/.test(kind)) { fb.th = .35; fb.h = min(fb.h, 1.1); }
@@ -163,7 +163,7 @@ export function plan(q, right) {
   { const k = f < .7 ? (R() < .3 ? 1 : 0) : R() < .12 ? 0 : 1 + floor(R() * 2.4), atWall = small || R() < .3, dir = R() < .5 ? 1 : -1, u0 = U(w / 2 + (R() * .7 - .1) * w * .5); for (let i = 0, t = 0; i < k && t < 14; t++) { const u = min(hw - .4, max(-hw + .4, u0 + dir * t * .33)), v = atWall ? hg / 2 + .42 : vH; if ((!small || clearDoor(u)) && bin(u, v, atWall ? PI : 0, i)) i++; } if (R() < .1) put('near', 'recbox', U(w * mix(.1, .9, R())), vH, R(), 1, pick(R, [0x2b5f9e, 0x2f6b3c]), .3); if (R() < .07) put('near', 'sacks', U(mix(.6, w - .6, R())), R() < .5 ? -.45 : max(.5, hg + .3), R() * 6, 1, 0xffffff, .3); }
   // plants: a garden keeps to a few kinds
   const kinds = [pick(R, SPECIES), pick(R, SPECIES), pick(R, SPECIES)], leafy = off(R, pick(R, PRIVET), .15), plant = (u, v, s = 1) => { const k = pick(R, kinds), bl = pick(R, BLOOM); put('near', k, u, v, R() * 6.28, s * mix(.75, 1.25, R()), /rose|hydr|flowers|daisy|heath|lav/.test(k) ? bl : off(R, leafy, .14), .17 * s, .08); };
-  for (const r of o.rects) if (r.bed) { const l = r.u1 - r.u0, D = r.v1 - r.v0, n = min(22, l * D * (r.bed === 2 ? 1.5 : 3.6) * (.45 + .8 * R())); for (let i = 0; i < n; i++) plant(mix(r.u0 + .14, r.u1 - .14, l > D ? (i + R()) / n : R()), mix(r.v0 + .14, r.v1 - .14, l > D ? R() : (i + R()) / n), r.bed === 2 ? 1.15 : 1); } else if (r.m === 'gravel' && !r.oil && r.u1 - r.u0 > .8) { const n = (r.u1 - r.u0) * (r.v1 - r.v0) * .35; for (let i = 0; i < n; i++) plant(mix(r.u0 + .3, r.u1 - .3, R()), mix(r.v0 + .3, r.v1 - .2, R())); }
+  for (const r of o.rects) if (r.bed) { const l = r.u1 - r.u0, D = r.v1 - r.v0, n = kind === 'sleepers' && r.v0 < .7 && r.v1 < 1.1 ? 0 : min(22, l * D * (r.bed === 2 ? 1.5 : 3.6) * (.45 + .8 * R())); const e = min(.3, l * .35), k = min(.3, D * .35), a = min(r.v1 - .12, max(r.v0 + k, r.v0 < .3 && hg ? hg / 2 + .3 : 0)), b = max(a, r.v1 - k * .6); for (let i = 0; i < n; i++) plant(mix(r.u0 + e, r.u1 - e, l > D ? (i + R()) / n : R()), mix(a, b, l > D ? R() : (i + R()) / n), r.bed === 2 ? 1.15 : 1); } else if (r.m === 'gravel' && !r.oil && r.u1 - r.u0 > .8) { const n = min(40, (r.u1 - r.u0) * (r.v1 - r.v0) * .35); for (let i = 0; i < n; i++) plant(mix(r.u0 + .3, r.u1 - .3, R()), mix(r.v0 + .3, r.v1 - .2, R())); }
   for (const [u, v, r] of o.islands) { if (R() < .5) put('far', pick(R, ['cordy', 'dwarf', 'shrubL', 'dwarf']), u, v, R() * 6, mix(.8, 1.3, R()), off(R, pick(R, CONIF), .12), .2, .08); for (let i = 0; i < 5; i++) { const a = R() * 6.28; plant(u + cos(a) * r * .65, v + sin(a) * r * .65, .8); } }
   if (kind === 'shrubs' || kind === 'none' && R() < .3 && !small) for (const [a, b] of o.segs) for (let u = a + .4; u < b - .3; u += mix(.7, 1.3, R())) put('far', 'shrubL', u, .45, R() * 6, mix(.55, 1, R()), off(R, pick(R, R() < .8 ? PRIVET : BEECH), .16), .3, .06);
   if (kind === 'sleepers') for (const [a, b] of o.segs) { o.rects.push({ u0: a + .06, u1: b - .06, v0: .1, v1: .75, m: 'bark', tint: 0xa08468, top: fb.h - .04 }); for (let u = a + .3; u < b - .2; u += mix(.35, .6, R())) put('near', pick(R, kinds), u, .42, R() * 6, 1, off(R, leafy, .15), .12, fb.h); }

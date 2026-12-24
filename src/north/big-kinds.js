@@ -1,7 +1,7 @@
 // Every kind of big building that is not a shop: its styles as data. Fields as in UPPERS (big-shop.js), and: fh a storey, gf [wall type of the ground floor (0 plain, 1 as above, 2 old with door, 3 glass, 4 back), its height],
 // all = the same on every side, roof flat | pitch | saw | spans | barrel | low, ends hip | gable, cov [trim code, colours], x what is hung on it (big-build.js)
 import { WHITE, STONE } from './big-shop.js';
-const RED = [0x8c5444, 0x7f4e42, 0x96604c, 0x744a40], DUN = [0x6e4e42, 0x7a5546, 0x5f4a42], RUST = [0x866050, 0x8e6a54, 0x7a584a, 0x8a5038], BUFF = [0xb99f78, 0xa98c68, 0xc4ac84], CREAM = [0xe4dcc6, 0xe9e4d6, 0xd8d2c0], CONC = [0xa8a69c, 0xb4b1a6, 0x9a988e], SHEET = [0x8a9498, 0x5a6a72, 0x4a5a52, 0xc4c6c0, 0x3f5a74, 0x8a3a30, 0xa8a48e], SLATE = [6, [0x5c6470, 0x666a72, 0x545a62]], CLAY = [23, [0x8e4a36, 0x7a4032, 0x9a5a40]], TILE = [24, [0x6a4a40, 0x5a5450, 0x7a4c3c, 0x4c4a4a]], OLDTIN = [26, [0x8a8f8c, 0x9a9a92, 0x7a8488]], SEAM = [27, [0x8a9498, 0x5a6268, 0x6a7a72]];
+const RED = [0x835648, 0x754c42, 0x8e6350, 0x684640, 0x7e5a50], DUN = [0x6e4e42, 0x7a5546, 0x5f4a42], RUST = [0x7c5e50, 0x866a58, 0x6e544a, 0x8a6452, 0x927660], BUFF = [0xb99f78, 0xa98c68, 0xc4ac84], CREAM = [0xe4dcc6, 0xe9e4d6, 0xd8d2c0], CONC = [0xa8a69c, 0xb4b1a6, 0x9a988e], SHEET = [0x8a9498, 0x5a6a72, 0x4a5a52, 0xc4c6c0, 0x3f5a74, 0x8a3a30, 0xa8a48e], SLATE = [6, [0x5c6470, 0x666a72, 0x545a62]], CLAY = [23, [0x8e4a36, 0x7a4032, 0x9a5a40]], TILE = [24, [0x6a4a40, 0x5a5450, 0x7a4c3c, 0x4c4a4a]], OLDTIN = [26, [0x8a8f8c, 0x9a9a92, 0x7a8488]], SEAM = [27, [0x8a9498, 0x5a6268, 0x6a7a72]];
 export const KINDS = {
   flats: {
     balcony: { age: 'post', b: [1, RUST], tr: [WHITE, 0xc8c8c0], fr: [WHITE], w: .9, s: .85, h: 2.2, g: 4, d: 1, bay: 3.2, fh: 2.65, gf: [1], roof: 'flat', x: ['balconies', 'entry', 'clutter'] },
@@ -11,12 +11,12 @@ export const KINDS = {
     mansion: { age: 'vic', b: [2, RED], tr: [0xc4b698, 0xb8a888], fr: [WHITE], w: .85, s: .75, h: 2.45, rise: .2, g: 1, d: 3, l: 2, str: 1, quoin: 1, bay: 3, fh: 3.1, gf: [1], roof: 'pitch', ends: 'hip', cov: SLATE, x: ['bays', 'entry', 'chimneys'] },
     moderne: { age: 'inter', b: [-1, CREAM], tr: [0x3f6a62, 0x2f4a6a], fr: [0x3a5a52, WHITE], w: 1.3, s: .9, h: 2.2, g: 5, d: 9, bay: 3.6, fh: 2.8, gf: [1], roof: 'flat', x: ['balconies', 'entry', 'fins'] },
     brick: { age: 'new', b: [0, [0xa8604a, 0x7a706a, 0x5f5450]], tr: [0x4a4c50], fr: [0x2c2e32, 0x54585a], k: 4, w: .7, s: .1, h: 2.4, g: 2, d: 0, l: 1, bay: 2.6, fh: 2.85, pan: [0x3a3c40, 0x9a8a6a], gf: [1], roof: 'flat', x: ['balconies', 'entry', 'clutter'] },
-    mixed: { age: 'new', b: [-1, [0xd8d4ca, 0xc8c8c4]], tr: [0x9a9c9e], fr: [0x3a3c40], k: 12, w: .8, s: .1, h: 2.3, g: 2, d: 0, bay: 3, fh: 2.8, fin: 9, pan: [0xb8683a, 0x4a6a5a, 0x5a5e62], gf: [1], roof: 'flat', x: ['balconies', 'entry', 'clutter'] },
+    mixed: { age: 'new', b: [-1, [0xd8d4ca, 0xc8c8c4]], tr: [0x9a9c9e], fr: [0x3a3c40], k: 12, w: .8, s: .1, h: 2.3, g: 2, d: 0, bay: 3, fh: 2.8, fin: 9, pan: [0xa8704c, 0x4a6a5a, 0x5a5e62], gf: [1], roof: 'flat', x: ['balconies', 'entry', 'clutter'] },
     timber: { age: 'new', b: [1, [0xc0a883, 0xb09a78]], tr: [WHITE], fr: [0x3a3c40], w: .8, s: .5, h: 2.2, g: 2, d: 0, bay: 2.8, fh: 2.7, gf: [1], roof: 'pitch', ends: 'gable', cov: TILE, x: ['balconies', 'entry', 'barge'] },
   },
   tower: {
     raw: { b: [4, CONC], tr: [0xc8c6bc], fr: [0xd8dad8], w: 1.1, s: .9, h: 2.25, g: 4, d: 9, l: 1, bay: 3.3, fh: 2.65, fin: 5, gf: [1], all: 1, roof: 'flat', x: ['balconies', 'entry', 'liftroom', 'masts'] },
-    clad: { b: [-1, [0xe0ded6, 0xd0d4d4]], tr: [0xa8acae], fr: [WHITE], w: 1, s: .9, h: 2.25, g: 4, d: 9, bay: 3, fh: 2.65, fin: 9, pan: [0x3a7a9a, 0xc87a3a, 0x7a9a4a, 0xa83a3a], gf: [1], all: 1, roof: 'flat', x: ['entry', 'liftroom', 'masts'] },
+    clad: { b: [-1, [0xe0ded6, 0xd0d4d4]], tr: [0xa8acae], fr: [WHITE], w: 1, s: .9, h: 2.25, g: 4, d: 9, bay: 3, fh: 2.65, fin: 9, pan: [0x4a7488, 0xb08058, 0x7c9060, 0x94504a], gf: [1], all: 1, roof: 'flat', x: ['entry', 'liftroom', 'masts'] },
     bricks: { b: [1, [0x8a5a48, 0xa98c68]], tr: [0xc8c6bc], fr: [WHITE], w: 1, s: .9, h: 2.2, g: 4, d: 9, bay: 3.1, fh: 2.65, fin: 5, gf: [1], all: 1, roof: 'flat', x: ['balconies', 'entry', 'liftroom', 'masts'] },
     panel: { b: [-1, [0xb4ae9e, 0xc4bca8]], tr: [WHITE], fr: [WHITE, 0x8a9094], w: 1.2, s: .85, h: 2.25, g: 4, d: 9, bay: 3.2, fh: 2.65, fin: 12, pan: [0x3f7a8a, 0xc8a040, 0x5a7a5a, 0x9a4a3a], gf: [1], all: 1, roof: 'flat', x: ['entry', 'liftroom', 'masts'] },
     stripe: { b: [-1, [0xe8e6de, 0xdad6ca]], tr: [0x9a9c9e], fr: [0x4a4e52, WHITE], w: .9, s: .9, h: 2.25, g: 2, d: 9, bay: 2.8, fh: 2.65, fin: 1, gf: [1], all: 1, roof: 'flat', x: ['balconies', 'entry', 'liftroom', 'masts'] },
@@ -25,7 +25,7 @@ export const KINDS = {
     roadhouse: { age: 'inter', b: [1, RUST], tr: [0xc8b898, STONE], fr: [WHITE, 0x3f4a3a], w: .95, s: .8, h: 2.2, g: 5, d: 2, l: 3, bay: 3.4, fh: 2.9, gf: [2, 3.5], quoin: 1, roof: 'pitch', ends: 'hip', cov: CLAY, x: ['frontgable', 'chimneys', 'pub'] },
     tudor: { age: 'inter', b: [-1, CREAM], tr: [0x3a2c22], fr: [0x2b2420, WHITE], w: .9, s: .85, h: 2.15, g: 5, d: 9, l: 2, bay: 3, fh: 2.8, fin: 6, pan: [0x2b2420, 0x33291f], gf: [2, 3.3], low: [1, RUST], roof: 'pitch', ends: 'gable', cov: CLAY, x: ['frontgable', 'chimneys', 'pub', 'barge'] },
     corner: { age: 'vic', b: [2, RED], tr: [0xc4b698, 0xb09a78], fr: [WHITE, 0x5a2f28], w: .52, s: .75, h: 2.45, rise: .3, g: 1, d: 3, str: 1, bay: 2.3, fh: 3.1, gf: [2, 3.8], tiles: [0x1f4a3a, 0x7a2a22, 0x2a4a6a, 0x8a6a2a], roof: 'pitch', ends: 'hip', cov: SLATE, x: ['pub', 'corbels', 'chimneys'] },
-    terracotta: { age: 'vic', b: [1, [0x9e6250, 0xa66a54]], tr: [0xb4684c], fr: [WHITE], w: .6, s: .7, h: 2.5, rise: .95, g: 1, d: 5, str: 1, quoin: 1, bay: 2.5, fh: 3.2, gf: [2, 3.9], roof: 'pitch', ends: 'hip', cov: SLATE, x: ['frontgable', 'pub', 'urns', 'chimneys'] },
+    terracotta: { age: 'vic', b: [1, [0x92604f, 0x9a6853]], tr: [0xb4684c], fr: [WHITE], w: .6, s: .7, h: 2.5, rise: .95, g: 1, d: 5, str: 1, quoin: 1, bay: 2.5, fh: 3.2, gf: [2, 3.9], roof: 'pitch', ends: 'hip', cov: SLATE, x: ['frontgable', 'pub', 'urns', 'chimneys'] },
     estate: { age: 'post', b: [1, BUFF], tr: [WHITE], fr: [WHITE, 0x3a3c40], w: 1.2, s: .85, h: 2.2, g: 4, d: 1, bay: 3.4, fh: 2.7, gf: [2, 3], roof: 'pitch', ends: 'gable', cov: TILE, x: ['pub', 'barge'] },
     whitewash: { age: 'vic', b: [2, [0xe0dace, 0xd8d0bc]], tr: [0x22262a, 0x3a2a22], fr: [0x22262a, WHITE], w: .55, s: .8, h: 2.2, g: 3, d: 1, bay: 2.8, fh: 2.8, gf: [2, 3.1], roof: 'pitch', ends: 'gable', cov: CLAY, x: ['pub', 'chimneys'] },
   },
@@ -71,7 +71,7 @@ export const KINDS = {
     park: { age: 'new', b: [1, [0xb09a78, 0xa8604a]], tr: [WHITE], fr: [0x3a3c40, 0x2f5a4a], w: 1.1, s: .85, h: 2.4, g: 2, d: 1, bay: 3, fh: 3.1, gf: [1], all: 1, roof: 'pitch', ends: 'hip', cov: TILE, x: ['entry', 'name'] },
   },
   civic: {
-    library: { age: 'vic', b: [1, [0x9e6250, 0xa05a42]], tr: [0xc4b698, 0xb4684c], fr: [WHITE], w: 1, s: .9, h: 3, rise: .95, g: 5, d: 5, l: 2, str: 1, quoin: 1, bay: 3.5, fh: 4, gf: [1], all: 1, roof: 'pitch', ends: 'hip', cov: SLATE, x: ['frontgable', 'portal', 'name', 'clock', 'urns'] },
+    library: { age: 'vic', b: [1, [0x92604f, 0xa05a42]], tr: [0xc4b698, 0xb4684c], fr: [WHITE], w: 1, s: .9, h: 3, rise: .95, g: 5, d: 5, l: 2, str: 1, quoin: 1, bay: 3.5, fh: 4, gf: [1], all: 1, roof: 'pitch', ends: 'hip', cov: SLATE, x: ['frontgable', 'portal', 'name', 'clock', 'urns'] },
     stone: { age: 'inter', b: [3, [0xc4b698, 0xb8ac94]], tr: [0xd0c4a8], fr: [0x4a5a52, WHITE], w: .7, s: .9, h: 2.9, g: 3, d: 2, str: 1, bay: 2.8, fh: 3.8, gf: [1], all: 1, roof: 'flat', x: ['portal', 'name', 'pilasters', 'clock'] },
     baths: { age: 'inter', b: [1, RUST], tr: [0xd8d0b8], fr: [WHITE], w: .8, s: 1.1, h: 3, rise: .99, g: 5, d: 2, bay: 3, fh: 4, quoin: 1, gf: [1], all: 1, roof: 'pitch', ends: 'hip', cov: CLAY, x: ['portal', 'name', 'dentils'] },
     centre: { age: 'post', b: [1, BUFF], tr: [WHITE], fr: [WHITE, 0x3a5a7a], w: 1.2, s: 1, h: 2.3, g: 4, d: 9, bay: 3.4, fh: 3, gf: [1], all: 1, roof: 'flat', x: ['entry', 'name', 'clutter'] },
@@ -79,6 +79,11 @@ export const KINDS = {
     fire: { age: 'inter', b: [1, RUST], tr: [0xd0c8b4], fr: [WHITE], w: .9, s: .8, h: 2.3, g: 5, d: 2, bay: 3.2, fh: 3, gf: [0, 4.4], roof: 'flat', x: ['engines', 'name', 'clutter'] },
   },
   garage: {
+    lockbrick: { low1: 1, b: [1, BUFF], tr: [0xa8a69c], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], roof: 'low', ends: 'gable', cov: OLDTIN, x: ['lockups'] },
+    lockred: { low1: 1, b: [0, [0x7a5a4e, 0x8a6252]], tr: [0xa8a69c], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], roof: 'flat', x: ['lockups'] },
+    lockpanel: { low1: 1, b: [4, CONC], tr: [0xb8b6ac], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], roof: 'low', ends: 'gable', cov: OLDTIN, x: ['lockups'] },
+    lockspar: { low1: 1, b: [-1, [0xb4ae9e, 0xc4bca8, 0xa89a88]], tr: [WHITE], fr: [WHITE], w: 0, bay: 0, fh: 3, fin: 3, gf: [0], roof: 'low', ends: 'gable', cov: OLDTIN, x: ['lockups'] },
+    lockrender: { low1: 1, b: [-1, [0xd8d2c4, 0xc8c8c0, 0xb8a890]], tr: [0x8a8c8e], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], roof: 'flat', x: ['lockups'] },
     petrol: { b: [-1, [0xe8e8e4]], petrol: 1, roof: 'flat', tr: [WHITE], fr: [WHITE], w: 0, bay: 0, fh: 5, gf: [0], x: [] },
     tyres: { b: [-1, SHEET], tr: [0xc8c6bc], fr: [WHITE], w: 0, s: 1, h: 2, g: 4, d: 9, bay: 0, fh: 6, fin: 1, gf: [0], low: [1, RUST], all: 1, roof: 'low', ends: 'gable', cov: OLDTIN, x: ['engines', 'name', 'tyres'] },
     showroom: { age: 'inter', b: [-1, CREAM], tr: [0x3f6a62, 0x8a3a30], fr: [0x3a4a44], w: 1.3, s: .9, h: 2.3, g: 5, d: 9, bay: 3.8, fh: 3, gf: [3, 3.8], roof: 'flat', x: ['name', 'fins', 'engines'] },
@@ -95,4 +100,3 @@ export const KINDS = {
     timber: { b: [-1, [0x6a5a46, 0x8a7a60, 0x4a4a42]], tr: [0x8a8478], fr: [WHITE], w: .5, s: 1.1, h: 1.9, g: 4, d: 9, bay: 3.4, fh: 2.8, fin: 4, gf: [1], all: 1, roof: 'pitch', ends: 'gable', cov: OLDTIN, x: ['backdoor'] },
   },
 };
-export const NAMED = { flats: 'flats', tower: 'tower', church: 'church', school: 'school', works: 'works', retail: 'retail', office: 'office', civic: 'civic', garage: 'garage', pub: 'pub' };

@@ -1,5 +1,5 @@
-// The pictures of walls, paving, hedges and fences: drawn or taken from scans, with slope, roughness and height. Half a second of work, so it is done in a worker while the cars are made.
-const { PI, sin, cos, floor, abs, min, max } = Math, mix = (a, b, t) => a + (b - a) * t;
+// The pictures of walls, paving, hedges and fences: drawn or taken from scans, with slope, roughness and height. Half a second of work, so three workers do it while the cars are made.
+const { PI, sin, cos, floor, abs, min, max, ceil } = Math, mix = (a, b, t) => a + (b - a) * t;
 const rnd = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // ---- the pictures: [name, metres across, roughness, relief, scan or null]
@@ -56,10 +56,11 @@ const DRAW = {
 const PALE = { stone: 1.35, conc: 1.45, tarmac: 1.5, slab: 1.75, crazy: 1.75 };
 
 /** colour + alpha in one stack of pictures, slope, roughness and height in a second, smaller one. AVG: mean colour of each picture */
-export function bake(scans) {
-  const AVG = {}, D = LIST.length, A = new Uint8Array(N * N * 4 * D), M = N / 2, B = new Uint8Array(M * M * 4 * D), c = new OffscreenCanvas(N, N), g = c.getContext('2d', { willReadFrequently: true }), h = new Float32Array(M * M);
-  LIST.forEach(([name, , rough, relief], k) => {
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, N, N); if (scans[k]) { g.drawImage(scans[k], 0, 0, N, N); scans[k].close(); } else DRAW[name](g, rnd(k * 77 + 5));
+function bake(scans, part, of) {
+  const AVG = {}, D = ceil((LIST.length - part) / of), A = new Uint8Array(N * N * 4 * D), M = N / 2, B = new Uint8Array(M * M * 4 * D), c = new OffscreenCanvas(N, N), g = c.getContext('2d', { willReadFrequently: true }), h = new Float32Array(M * M);
+  LIST.forEach(([name, , rough, relief], all) => {
+    if (all % of !== part) return; const k = (all - part) / of;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, N, N); if (scans[all]) { g.drawImage(scans[all], 0, 0, N, N); scans[all].close(); } else DRAW[name](g, rnd(all * 77 + 5));
     const d = g.getImageData(0, 0, N, N).data, o = k * N * N * 4, p = PALE[name] || 1; let r = 0, e = 0, b = 0, s = 0;
     for (let y = 0; y < N; y++) { const from = (N - 1 - y) * N * 4; if (p === 1) A.set(d.subarray(from, from + N * 4), o + y * N * 4); else for (let x = 0; x < N * 4; x += 4) { const q = o + y * N * 4 + x, m = (d[from + x] + d[from + x + 1] + d[from + x + 2]) / 3; for (let i = 0; i < 3; i++) A[q + i] = min(255, mix(m, d[from + x + i], .6) * p); A[q + 3] = 255; } }
     for (let i = 0; i < N * N * 4; i += 148) if (A[o + i + 3] > 128) { r += A[o + i]; e += A[o + i + 1]; b += A[o + i + 2]; s++; } AVG[name] = [r / s / 255, e / s / 255, b / s / 255];
@@ -71,4 +72,4 @@ export function bake(scans) {
   return [A, B, AVG];
 }
 // the same file is the worker that bakes them
-if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = e => { const r = bake(e.data); self.postMessage(r, [r[0].buffer, r[1].buffer]); };
+if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = e => { const r = bake(...e.data); self.postMessage(r, [r[0].buffer, r[1].buffer]); };

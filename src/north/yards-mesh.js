@@ -9,7 +9,9 @@ const { PI, sin, cos, floor, round, abs, min, max, hypot, ceil } = Math;
 export const AVG = {};
 async function pictures(ctx) {
   const scans = await Promise.all(LIST.map(async l => { if (!l[4]) return null; const t = await ctx.load(l[4] + '.c.webp'), b = await createImageBitmap(t.image); t.dispose(); return b; })), D = LIST.length;
-  const w = new Worker(new URL('./yards-pictures.js', import.meta.url), { type: 'module' }), [A, B, mean] = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error('yards-pictures: ' + e.message)); w.postMessage(scans, scans.filter(Boolean)); }); w.terminate(); Object.assign(AVG, mean);
+  const A = new Uint8Array(N * N * 4 * D), B = new Uint8Array(N * N * D), of = 3; await Promise.all([0, 1, 2].map(k => new Promise((ok, no) => {
+    const w = new Worker(new URL('./yards-pictures.js', import.meta.url), { type: 'module' }), mine = scans.map((b, i) => i % of === k ? b : null); w.onerror = e => no(new Error('yards-pictures: ' + e.message));
+    w.onmessage = ({ data: [a, b, mean] }) => { for (let i = k, q = 0; i < D; i += of, q++) { const n = N * N; A.set(a.subarray(q * n * 4, (q + 1) * n * 4), i * n * 4); B.set(b.subarray(q * n, (q + 1) * n), i * n); } Object.assign(AVG, mean); w.terminate(); ok(); }; w.postMessage([mine, k, of], mine.filter(Boolean)); })));
   const tex = (a, n, col) => { const t = new THREE.DataArrayTexture(a, n, n, D); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (col) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return [tex(A, N, true), tex(B, N / 2, false)];
 }
@@ -20,7 +22,7 @@ export const NOISE = `float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.;
 export const COVER = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 /** leaves let the sun through */
 export const LEAFLIGHT = (cond, amount) => `#include <lights_fragment_begin>
-  if (${cond}) { vec3 L = directLight.direction; float wr = saturate((dot(normal, L) + .4) / 1.4) - saturate(dot(normal, L)), th = pow(saturate(dot(geometryViewDir, -L)), 2.); reflectedLight.directDiffuse *= .9; reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * (wr * .75 + vec3(1.35, 1.5, .5) * (.1 + .7 * th) * ${amount}); }`;
+  if (${cond}) { vec3 L = directLight.direction; float wr = saturate((dot(normal, L) + .4) / 1.4) - saturate(dot(normal, L)), th = pow(saturate(dot(geometryViewDir, -L)), 2.); reflectedLight.directDiffuse *= .9; reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * (wr * .75 + vec3(1.2, 1.2, .55) * (.1 + .7 * th) * ${amount}); }`;
 
 export async function stuff(ctx) {
   const [tA, tB] = await pictures(ctx), m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...COVER, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });   // the offset keeps thin paving above the land far away, where depth is coarse
@@ -56,7 +58,7 @@ scratch.setAttribute('position', new THREE.BufferAttribute(P, 3)); scratch.setAt
 let nv = 0, nx = 0, mL = 0, mK = 0, mD = 0, tR = 255, tG = 255, tB_ = 255, tA_ = 0, size = 1;
 const M4 = new THREE.Matrix4(), sq = v => round(255 * Math.sqrt(v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)), SQ = new Uint8Array(256); for (let i = 0; i < 256; i++) SQ[i] = sq(i / 255);
 export class Pages {
-  constructor([mat, depth], cap = 900) { this.cap = cap; this.mesh = new THREE.BatchedMesh(cap, cap * PV, cap * PX, mat); this.mesh.customDepthMaterial = depth; this.mesh.sortObjects = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false; this.free = []; this.made = 0; this.at = []; this.out = null; this.ox = this.oz = 0; }
+  constructor([mat, depth], cap = 1400) { this.cap = cap; this.mesh = new THREE.BatchedMesh(cap, cap * PV, cap * PX, mat); this.mesh.customDepthMaterial = depth; this.mesh.sortObjects = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false; this.free = []; this.made = 0; this.at = []; this.out = null; this.ox = this.oz = 0; }
   begin(x, y, z) { this.a = [x, y, z]; this.out = []; nv = nx = 0; }
   end() { this.flush(); const o = this.out; this.out = null; return o; }
   room(v, i) { if (nv + v > PV || nx + i > PX) this.flush(); }
@@ -153,7 +155,7 @@ export function buildPlot(B, o) {
   /** a run in the plot's own frame; out: which way is outside, to look for the ground there */
   const run = (a, b, d, e, ou, ov, step = 1.2) => { const l = hypot(d - a, e - b); n = min(60, max(2, ceil(l / step) + 1)); for (let i = 0; i < n; i++) { const t = i / (n - 1), u = mix(a, d, t), v = mix(b, e, t), top = L.top(max(-hw, min(hw, u)), max(0, v)), g = min(top, L.ground(u + ou * .1, v + ov * .1)); X[i] = px(u, v); Z[i] = pz(u, v); T[i] = top - g > .05 ? top : g; G[i] = g; } normals(); };
   // surfaces: grids that follow the levels, with a lip at the edges
-  for (const r of o.rects) { const lift = r.top ?? LIFT[r.m] ?? .04, A = L.L && (r.v0 + r.v1) / 2 >= L.cut ? L.L : L.H, nu = max(1, ceil((r.u1 - r.u0) / 1.4)), nw = max(1, ceil((r.v1 - r.v0) / 1.2)), H = r.top ? 1 : 0; B.use(r.m === 'astro' ? 'lawn' : r.m, r.tint, r.m === 'lawn' || r.m === 'astro' ? 0 : .3 + .6 * (r.wear ?? o.wear), r.m === 'lawn' ? .15 + .85 * o.wear : r.oil || 0); const uo = (q.s % 17) * .31, rot = r.rot; B.room((nu + 1) * (nw + 1), nu * nw * 6); const k = nv; for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) { const u = mix(r.u0, r.u1, i / nu), v = mix(r.v0, r.v1, j / nw); B.v(px(u, v), L.at(A, u, v) + lift, pz(u, v), 0, 1, 0, (rot ? v : u + uo) / size, (rot ? u + uo : v) / size, .5); } for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = k + j * (nu + 1) + i; B.q(a, a + 1, a + nu + 2, a + nu + 1); }
+  for (const r of o.rects) { const lift = r.top ?? LIFT[r.m] ?? .04, A = L.L && (r.v0 + r.v1) / 2 >= L.cut ? L.L : L.H, nu = min(48, max(1, ceil((r.u1 - r.u0) / 1.4))), nw = max(1, ceil((r.v1 - r.v0) / 1.2)), H = r.top ? 1 : 0; B.use(r.m === 'astro' ? 'lawn' : r.m, r.tint, r.m === 'lawn' || r.m === 'astro' ? 0 : .3 + .6 * (r.wear ?? o.wear), r.m === 'lawn' ? .15 + .85 * o.wear : r.oil || 0); const uo = (q.s % 17) * .31, rot = r.rot; const most = min(floor(PX / 6 / nu), floor(PV / (nu + 1)) - 1); for (let from = 0; from < nw; from += most) { const rows = min(most, nw - from); B.room((nu + 1) * (rows + 1), nu * rows * 6); const k = nv; for (let j = from; j <= from + rows; j++) for (let i = 0; i <= nu; i++) { const u = mix(r.u0, r.u1, i / nu), v = mix(r.v0, r.v1, j / nw); B.v(px(u, v), L.at(A, u, v) + lift, pz(u, v), 0, 1, 0, (rot ? v : u + uo) / size, (rot ? u + uo : v) / size, .5); } for (let j = 0; j < rows; j++) for (let i = 0; i < nu; i++) { const a = k + j * (nu + 1) + i; B.q(a, a + 1, a + nu + 2, a + nu + 1); } }
     const lip = (a, b, d, e, na, nb, m) => { B.room(m * 2 + 2, m * 6); let p = -1; for (let i = 0; i <= m; i++) { const u = mix(a, d, i / m), v = mix(b, e, i / m), y = L.at(A, u, v) + lift, X0 = px(u, v), Z0 = pz(u, v), nX = na * c - nb * s, nZ = -na * s - nb * c, h = B.v(X0, y, Z0, nX, 0, nZ, i * .7, .1, .1); B.v(X0, y - .1 - H * .3, Z0, nX, 0, nZ, i * .7, 0, 0); if (i) B.q(p, h, h + 1, p + 1); p = h; } };
     if (r.v0 < .3) lip(r.u0, r.v0, r.u1, r.v0, 0, -1, nu); if (lift > .045) { lip(r.u0, r.v0, r.u0, r.v1, -1, 0, nw); lip(r.u1, r.v0, r.u1, r.v1, 1, 0, nw); if (r.v1 < f - .1) lip(r.u0, r.v1, r.u1, r.v1, 0, 1, nu); }
     if (r.path && /slab|conc|tarmac|gravel/.test(r.m) && q.s % 3) { B.use('conc', 0xc6c1b5, .5); for (const u of [r.u0, r.u1]) { run(u, r.v0, u, r.v1, 0, 0); for (let i = 0; i < n; i++) T[i] = G[i] = L.top(u, mix(r.v0, r.v1, i / (n - 1)) - .002); bar(B, -.025, .025, -.05, .085); } } }
@@ -171,6 +173,10 @@ export function buildPlot(B, o) {
 }
 export function buildLine(B, p, style, ground) {
   const near = [], x = p[0], z = p[1], y = ground(x, z), leafy = /privet|laurel|conifer/.test(style.t), step = leafy ? .5 : 1.4; B.begin(x, y, z);
-  for (let i = 0; i + 3 < p.length; i += 2) { const D = hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (D < .05) continue; n = min(60, max(2, ceil(D / step) + 1)); for (let j = 0; j < n; j++) { const t = j / (n - 1), a = mix(p[i], p[i + 2], t), b = mix(p[i + 1], p[i + 3], t); X[j] = a - x; Z[j] = b - z; G[j] = T[j] = ground(a, b) - y; } normals(); build(B, style, near); }
+  // a gentle bend is one run, a sharp corner begins a new one
+  let i = 0; const last = p.length - 2; while (i < last) {
+    let L = 0, k = i; do { L += hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); k += 2; if (k >= last) break; const ax = p[k] - p[k - 2], az = p[k + 1] - p[k - 1], bx = p[k + 2] - p[k], bz = p[k + 3] - p[k + 1]; if (ax * bx + az * bz < .92 * hypot(ax, az) * hypot(bx, bz)) break; } while (k - i < 40);
+    const st = max(step, L / 36); n = 0; const add = (a, b) => { X[n] = a - x; Z[n] = b - z; G[n] = T[n] = ground(a, b) - y; n++; }; add(p[i], p[i + 1]); for (let e = i; e < k; e += 2) { const m = max(1, ceil(hypot(p[e + 2] - p[e], p[e + 3] - p[e + 1]) / st)); for (let j = 1; j <= m && n < 63; j++) add(mix(p[e], p[e + 2], j / m), mix(p[e + 1], p[e + 3], j / m)); }
+    if (L > .15) { normals(); build(B, style, near); } i = k; }
   return [B.end(), near, y];
 }

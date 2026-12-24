@@ -14,7 +14,7 @@ def rows():
     fast,hard,water,green=(d[k] for k in("fast","hard","water","green")); shapely.prepare(fast); solid=[b[0] for b in B]; ST=STRtree(solid); ML=[r["l"] for r in main]; MT=STRtree(ML); named=sorted({r["name"] for r in main if r["name"]}); sid={n:i for i,n in enumerate(named)}
     cen=np.array([shapely.get_coordinates(p.centroid)[0] for p in solid]); near=MT.nearest(shapely.points(cen)); foot=shapely.get_coordinates(shapely.line_interpolate_point([ML[k] for k in near],shapely.line_locate_point([ML[k] for k in near],shapely.points(cen))))
     # ---- which way a building looks, and its body: across the front u, back to front v
-    works=d["L"]["works"].union(d["L"]["hardland"]); shapely.prepare(works); inworks=shapely.contains_xy(works,cen[:,0],cen[:,1]); shops=[]
+    works=d["L"]["works"].union(d["L"]["hardland"]); shapely.prepare(works); inworks=shapely.contains_xy(works,cen[:,0],cen[:,1]); shapely.prepare(d["L"]["works"]); factory=shapely.contains_xy(d["L"]["works"],cen[:,0],cen[:,1]); shops=[]
     ot=lambda t:t.get("shop") or (t.get("amenity") if t.get("amenity") in("restaurant","cafe","fast_food","bank","pub","bar","pharmacy","post_office","estate_agent","betting","dentist") else None) or ("office" if "office" in t else None)
     has=[[] for _ in B]
     for e in load():
@@ -22,6 +22,10 @@ def rows():
         if e["type"]=="node" and ot(t):
             q=Point(*xy([e])[0]); k=ST.query(q,predicate="intersects"); 
             if len(k): has[k[0]].append(ot(t))
+            if ot(t)!="office": shops.append((q.x,q.y))
+        elif e["type"]=="way" and t.get("shop") and e.get("geometry"): shops.append(tuple(xy(e["geometry"]).mean(0)))
+    SH=shapely.STRtree(shapely.points(np.array(shops))); parade=np.zeros(len(B),bool)          # a building on a main or shopping street with shops all round it is a shop too, even if nobody has written that on the map
+    for i,(p,id,t) in enumerate(B): r=main[near[i]]; parade[i]=t["building"]=="yes" and p.area>45 and not factory[i] and len(SH.query(p.buffer(38),predicate="intersects"))>=4 and p.distance(ML[near[i]])<r["w"]/2+9 and (r["k"] in("primary","secondary","tertiary","trunk","unclassified","living_street") or "High Street" in(r["name"] or "")) and rnd(id,"shop")<.88
     body=[]; HOME=("residential","house","detached","semidetached_house","semi","terrace","bungalow","yes","maisonette","apartments","flats")
     for i,(p,id,t) in enumerate(B):
         c=np.array(p.exterior.coords); e=np.diff(c,axis=0); l=np.hypot(*e.T); a=np.arctan2(e[:,1],e[:,0]); th=np.angle((l**1.5*np.exp(4j*a)).sum())/4; to=foot[i]-cen[i]; to=to/(np.hypot(*to) or 1); best=None
@@ -47,7 +51,7 @@ def rows():
     houses,big,plots=[],[],[]; home=np.zeros(len(B),bool); dim={}
     for i,(p,id,t) in enumerate(B):
         k=t["building"]
-        if k in HOME and 27<p.area<(200 if k not in("apartments","flats") else 0) and not has[i] and not (inworks[i] and k=="yes") and not any(q in t for q in("shop","amenity","office")): 
+        if k in HOME and 27<p.area<(200 if k not in("apartments","flats") else 0) and not has[i] and not parade[i] and not (inworks[i] and k=="yes") and not any(q in t for q in("shop","amenity","office")): 
             q=box_of(i); 
             if 3.2<q[1]-q[0]<17 and 3.8<q[3]-q[2]<15: home[i]=True; dim[i]=q
     say("homes",int(home.sum()))
@@ -121,8 +125,8 @@ def rows():
         elif am=="pub" or "pub" in q and a>120: k="pub"
         elif am=="school": k="school"
         elif t.get("shop")=="supermarket": k="retail"
-        elif t.get("shop") or q: k="shop"
-        if k is None: k="garage" if a<48 else "works" if inworks[i] and a>250 else "flats" if t["building"] in HOME and a<900 else "plain"
+        elif t.get("shop") or q or parade[i]: k="shop"
+        if k is None: k="garage" if a<48 else "works" if factory[i] and a>250 else ("retail" if a>900 else "office" if a>250 else "plain") if inworks[i] else "flats" if t["building"] in HOME and a<900 else "plain"
         if k=="shop" and a>900: k="retail"
         if a<18: continue
         try: b=box_of(i)
@@ -205,7 +209,7 @@ def rows():
             a,b=l.interpolate(7),l.interpolate(8); m=np.array([b.x-a.x,b.y-a.y]); q=np.array([a.x,a.y])+np.array([-m[1],m[0]])*(r["w"]/2+1.7)
             if not fast.contains(Point(q)) and not ST.query(Point(q),predicate="intersects").size: things["sign"].append((float(q[0]),float(q[1]),math.atan2(m[1],-m[0]),sid[r["name"]]))
         if r["k"] in("residential","unclassified") and r["w"]>4.6 and not r["one"]:
-            for sg in(-1,1):
+            for sg in((-1,1) if r["w"]>=7.4 else (1,) if rnd(r["name"],"park")<.5 else (-1,)):
                 t=9.; dn=rnd(r["name"],"cars")*.55+.12
                 while t<l.length-9:
                     if rnd(r["id"],sg,round(t,1))<dn*(1 if sg>0 else .45):
@@ -293,7 +297,7 @@ def tile(ij):
     v=np.array(list(V)); gi,gj=(x0-L.X0)//3,(z0-L.Z0)//3; h=L.G[gj:gj+81,gi:gi+81]
     # ---- surfaces, half a metre to a pixel
     hard,water,green=(pick(k,wide) for k in("hard","water","green")); rd=ras(fast,x0,z0,4); sd=(nd.distance_transform_edt(rd)-nd.distance_transform_edt(1-rd))/2; sd=(np.clip(sd,-2,2)-.25*np.sign(sd))[8:-8,8:-8]; rd=rd[8:-8,8:-8]; hd,wa,gn=ras(hard,x0,z0),ras(water,x0,z0),ras(green,x0,z0); st=ras(pick("steps",wide),x0,z0); wk=ras(unary_union([pick("works",wide),pick("site",wide)]),x0,z0); pz=ras(pick("plaza",wide),x0,z0)
-    moto=unary_union([r["l"].buffer(r["w"]/2+.8) for k in TR["road"].query(wide) if (r:=L.road[k])["moto"]] or [Polygon()]); m=np.zeros((480,480),"u1"); m[gn>0]=3; m[hd>0]=2; m[rd>0]=1; m[(wa>0)&(rd==0)]=5; m[(st>0)&(rd==0)]=4; m[ras(moto.intersection(wide),x0,z0)>0]=0; m[ras(sol,x0,z0)>0]=0
+    moto=unary_union([r["l"].buffer(r["w"]/2+.8) for k in TR["road"].query(wide) if (r:=L.road[k])["moto"]] or [Polygon()]).difference(unary_union([r["l"].buffer(r["w"]/2+2) for k in TR["road"].query(wide) if not (r:=L.road[k])["moto"]] or [Polygon()])); m=np.zeros((480,480),"u1"); m[gn>0]=3; m[hd>0]=2; m[rd>0]=1; m[(wa>0)&(rd==0)]=5; m[(st>0)&(rd==0)]=4; m[ras(moto.intersection(wide),x0,z0)>0]=0; m[ras(sol,x0,z0)>0]=0
     own=lambda x,z:x0<=x<x0+T and z0<=z<z0+T; loc=lambda l:[r2(v-(z0 if k%2 else x0)) for k,v in enumerate(l)]; flat=lambda c:[v for q in c for v in q]
     bars=[(R_["bars"][k][0],l) for k in TR["bars"].query(R) for l in lines(R_["bars"][k][1].intersection(R))]; im=Image.fromarray(m); dr=ImageDraw.Draw(im)
     for k,l in bars: dr.line([((x-x0)*2,(z-z0)*2) for x,z in l.coords],fill=0,width=2)

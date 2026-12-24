@@ -14,7 +14,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .06
 const loader = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 /** A picture from public/tex, repeating. colour = true for albedo pictures. */
 const load = async (f, colour = false) => { const t = await loader.loadAsync(import.meta.env.BASE_URL + 'tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), kits = import.meta.glob('./north/{houses,big,yards,greens}.js'), only = q.get('only')?.split(',');
+const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), kits = import.meta.glob('./north/{decks,houses,big,yards,greens}.js'), only = q.get('only')?.split(',');
 const ctx = { THREE, renderer, scene, camera, load, q, phone, shadowFar: { value: new THREE.Vector2(70, 100) }, mods: {}, lite: q.has('lite'), player: { pos: new THREE.Vector3(), heading: 0, speed: 0, started: false }, errors: [] }; window.__ctx = ctx;
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 68; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 

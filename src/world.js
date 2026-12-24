@@ -57,13 +57,14 @@ export function cityLight(mat, W, { fade = 26 } = {}) {
   const key = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (key ? key() : '') + 'city'; return mat;
 }
 
-/** Which way the paving runs: along the nearest street. One byte per 2 m, 0..255 for 0..180 degrees, spread outwards from the street lines. */
-export function laid(streets, x0, z0, w, h) {
-  const C = 2, nx = w / C, nz = h / C, out = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz); let q = [];
-  for (const l of streets) {
+/** Which way the paving runs: along the nearest street. One byte per 2 m, 0..255 for 0..180 degrees, spread outwards from the street lines. With kinds (a byte per street) every direction is followed by the kind of the nearest street. */
+export function laid(streets, x0, z0, w, h, kinds) {
+  const C = 2, nx = w / C, nz = h / C, out = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz), kind = kinds && new Uint8Array(nx * nz); let q = [], at = -1;
+  for (const l of streets) { at++;
     let c = 0, s = 0; for (let i = 2; i < l.length; i += 2) { const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], a = 2 * Math.atan2(dz, dx), L = Math.hypot(dx, dz); c += Math.cos(a) * L; s += Math.sin(a) * L; } const v = Math.round(((Math.atan2(s, c) / 2 + Math.PI) % Math.PI) / Math.PI * 255);
-    for (let i = 2; i < l.length; i += 2) { const n = Math.ceil(Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1])) || 1; for (let j = 0; j <= n; j++) { const a = (l[i - 2] + (l[i] - l[i - 2]) * j / n - x0) / C | 0, b = (l[i - 1] + (l[i + 1] - l[i - 1]) * j / n - z0) / C | 0; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const k = b * nx + a; if (!seen[k]) { seen[k] = 1; out[k] = v; q.push(k); } } }
+    for (let i = 2; i < l.length; i += 2) { const n = Math.ceil(Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1])) || 1; for (let j = 0; j <= n; j++) { const a = (l[i - 2] + (l[i] - l[i - 2]) * j / n - x0) / C | 0, b = (l[i - 1] + (l[i + 1] - l[i - 1]) * j / n - z0) / C | 0; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const k = b * nx + a; if (!seen[k]) { seen[k] = 1; out[k] = v; if (kind) kind[k] = kinds[at]; q.push(k); } } }
   }
-  while (q.length) { const n = []; for (const k of q) { const a = k % nx; for (const [o, ok] of [[1, a < nx - 1], [-1, a > 0], [nx, k < nx * (nz - 1)], [-nx, k >= nx]]) if (ok && !seen[k + o]) { seen[k + o] = 1; out[k + o] = out[k]; n.push(k + o); } } q = n; }
+  while (q.length) { const n = []; for (const k of q) { const a = k % nx; for (const [o, ok] of [[1, a < nx - 1], [-1, a > 0], [nx, k < nx * (nz - 1)], [-nx, k >= nx]]) if (ok && !seen[k + o]) { seen[k + o] = 1; out[k + o] = out[k]; if (kind) kind[k + o] = kind[k]; n.push(k + o); } } q = n; }
+  if (kind) { const two = new Uint8Array(nx * nz * 2); for (let k = 0; k < out.length; k++) { two[k * 2] = out[k]; two[k * 2 + 1] = kind[k]; } return two; }
   return out;
 }

@@ -13,7 +13,7 @@ export function edges(p, front, X, Z) {
 export function edgesOf(P, f = []) { return P.map((a, i) => { const b = P[(i + 1) % P.length], x = b[0] - a[0], z = b[1] - a[1], L = hypot(x, z) || 1e-6; return { i, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx: x / L, dz: z / L, nx: -z / L, nz: x / L, L, front: !!f[i] }; }); }
 export const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 /** Triangles of an outline, as triples of points. */
-export function tris(P) { return ShapeUtils.triangulateShape(P.map(p => new Vector2(p[0], p[1])), []).map(t => t.map(i => P[i])); }
+export function tris(P) { return ShapeUtils.triangulateShape(P.map(p => new Vector2(p[0], p[1])), []).map(t => { const q = t.map(i => P[i]); return area(q) > 0 ? q.reverse() : q; }); }
 
 /** The parts of an outline (any shape) where (p - o).n <= 0. */
 export function cut(P, ox, oz, nx, nz) {
@@ -39,7 +39,7 @@ function ranges(W, m) { const d = p => -((p[0] - m.ax) * m.nx + (p[1] - m.az) * 
 /** A pitched roof on an outline. gable(edge, wing) says which edges stand up as gables, H = height of the ridge above the eaves, [lo, hi, nice] = pitches (rise over run) that suit the covering.
  *  Too wide for its height: the slopes stop at H and a flat top closes them, as on any big Victorian block. Returns { tan, faces: [{ e, pts: [x, z, h, tag] }], tops: [flat outlines at H], gables: [{ i, pts: [u, h] }], eaves: [{ i, u0, u1 }] }. */
 export function pitched(E, gable, H, lo, nice, street) {
-  const P = E.map(e => [e.ax, e.az]); let W = wings(P); if (!W.length) return null; if (street) W = ranges(W, street); const R = { tan: 1, H, faces: [], tops: [], gables: [], eaves: [] }, D = (e, p) => -((p[0] - e.ax) * e.nx + (p[1] - e.az) * e.nz); let top = 0; const work = [];
+  const P = E.map(e => [e.ax, e.az]); let W = wings(P); if (!W.length) return null; if (street) W = ranges(W, street); const R = { tan: 1, H, faces: [], tops: [], gables: [], eaves: [], inner: [] }, D = (e, p) => -((p[0] - e.ax) * e.nx + (p[1] - e.az) * e.nz); let top = 0; const work = [];
   for (const w of W) {
     const C = edgesOf(w); C.rear = w.rear; for (const c of C) { c.on = E.filter(e => e.nx * c.nx + e.nz * c.nz > .999 && abs((c.ax - e.ax) * e.nx + (c.az - e.az) * e.nz) < .08); c.src = c.on[0]; } for (const c of C) c.up = c.src ? gable(c.src, c, C) : true; let S = C.filter(c => !c.up);
     if (S.length < 2 || !S.some(a => S.some(b => a.dx * b.dx + a.dz * b.dz < -.7))) { for (const c of C) c.up = false; S = C; }
@@ -49,10 +49,12 @@ export function pitched(E, gable, H, lo, nice, street) {
   for (const { w, C, S, faces } of work) {
     let m = 0; for (const { e, q } of faces) { for (const p of q) m = max(m, D(e, p)); const c = trim(q, p => D(e, p) - cap, -99); if (c.length > 2) R.faces.push({ e, pts: c.map(p => [p[0], p[1], D(e, p) * R.tan, p[2]]) }); }
     if (m > cap + .02) { let q = w.map(p => [p[0], p[1], 0]); for (const o of S) q = trim(q, p => cap - D(o, p), 0); if (q.length > 2) R.tops.push(q); }
+    // an end that does not stand on an outer wall is closed too: every wing is a whole little roof
+    for (const c of C) if (c.up && c.on.reduce((a, e) => { const u = (c.ax - e.ax) * e.dx + (c.az - e.az) * e.dz; return a + max(0, min(e.L, u + c.L) - max(0, u)); }, 0) < c.L - .1) { const pts = [0, .125, .25, .375, .5, .625, .75, .875, 1].map(k => { const p = [c.ax + c.dx * c.L * k, c.az + c.dz * c.L * k]; let h = H; for (const s of S) h = min(h, D(s, p) * R.tan); return [k * c.L, max(h, 0)]; }); R.inner.push({ e: c, pts }); }
     for (const c of C) for (const e of c.on) {
       const a = (c.ax - e.ax) * e.dx + (c.az - e.az) * e.dz, u0 = max(0, a), u1 = min(e.L, a + c.L); if (u1 - u0 < .05) continue; if (!c.up) { R.eaves.push({ i: e.i, u0, u1, whole: u1 - u0 > e.L - .1 }); continue; }
       const at = u => { const p = [e.ax + e.dx * u, e.az + e.dz * u]; let h = H; for (const s of S) h = min(h, D(s, p) * R.tan); return max(h, 0); }, us = [u0, u1], ln = S.map(s => { const f = u => D(s, [e.ax + e.dx * u, e.az + e.dz * u]) * R.tan, k = f(0); return [k, f(1) - k]; }); ln.push([H, 0]);
-      for (let i = 0; i < ln.length; i++) for (let j = 0; j < i; j++) { const u = (ln[j][0] - ln[i][0]) / (ln[i][1] - ln[j][1]); if (u > u0 + .02 && u < u1 - .02) us.push(u); } us.sort((x, y) => x - y); const pts = us.map(u => [u, at(u)]).filter((p, i, A) => !i || i === A.length - 1 || abs((p[1] - A[i - 1][1]) * (A[i + 1][0] - p[0]) - (A[i + 1][1] - p[1]) * (p[0] - A[i - 1][0])) > .002); R.gables.push({ i: e.i, pts });
+      for (let i = 0; i < ln.length; i++) for (let j = 0; j < i; j++) { const u = (ln[j][0] - ln[i][0]) / (ln[i][1] - ln[j][1]); if (u > u0 + .02 && u < u1 - .02) us.push(u); } us.sort((x, y) => x - y); const pts = us.filter((u, i) => !i || u - us[i - 1] > .005).map(u => [u, at(u)]).filter((p, i, A) => !i || i === A.length - 1 || abs((p[1] - A[i - 1][1]) * (A[i + 1][0] - p[0]) - (A[i + 1][1] - p[1]) * (p[0] - A[i - 1][0])) > .002); R.gables.push({ i: e.i, pts });
     }
   }
   return R;

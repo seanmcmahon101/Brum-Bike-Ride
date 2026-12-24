@@ -25,7 +25,7 @@ export class Mould {
   /** a frame: x to the right, z out of the wall. rigid: 0 stretches with the house, 1 moves as one piece, 2 only upright parts stretch */
   at(x, y, z, yaw, fn, rigid = 1, ke = null) {
     const o = this.f, c = cos(yaw), s = sin(yaw), g = o ? { x: o.x + o.c * x + o.s * z, y: o.y + y, z: o.z - o.s * x + o.c * z, c: o.c * c - o.s * s, s: o.s * c + o.c * s } : { x, y, z, c, s };
-    if (o?.rig) { g.rig = ke !== null ? 1 : o.rig; g.kx = o.kx; g.kz = o.kz; g.ky = ke !== null ? [ke, 0] : o.ky; } else if (rigid) { g.rig = rigid; g.kx = this.kx(g.x); g.kz = clamp(g.z / this.D, -.5, .5); g.ky = ke !== null ? [ke, 0] : this.ky(g.y); }
+    if (o?.rig) { g.rig = ke !== null ? 1 : o.rig; g.kx = o.kx; g.kz = o.kz; g.ky = ke !== null ? [].concat(ke, 0).slice(0, 2) : o.ky; } else if (rigid) { g.rig = rigid; g.kx = this.kx(g.x); g.kz = clamp(g.z / this.D, -.5, .5); g.ky = ke !== null ? [].concat(ke, 0).slice(0, 2) : this.ky(g.y); }
     this.f = g; fn(); this.f = o;
   }
   /** all extra width goes into the house itself, none into the garage at its side */

@@ -136,6 +136,15 @@ export function groundMaterial(uni) {
           vec4 fl = flags(vP.xz * slabDir, vec2(.9, .6), .006, grit, vec2(max(fpw.x, fpw.y)));
           col = mix(vec3(.228, .216, .198), vec3(.318, .305, .280), fl.x) * (1. + .45 * grit - .55 * fl.y); col = mix(col, col * vec3(1.1, .98, .86), smoothstep(.75, .95, h21(vec2(fl.x * 91., 4.))));
           nm = vec3(bump * .84 + slabDir * fl.zw * .29, 1.);
+          if (uCity < .5) {   // outside the centre most footways are tarmac or concrete slabs, street by street; the kind stands beside the direction, every 2 m
+            vec2 tp = cuv * vec2(textureSize(tDir, 0)) - .5; ivec2 ti = ivec2(floor(tp)), tm = textureSize(tDir, 0) - 1; vec2 tf = fract(tp); float tar = 0., sq = 0., ob = 0.;
+            for (int q = 0; q < 4; q++) { ivec2 o = ivec2(q & 1, q >> 1); float k = texelFetch(tDir, clamp(ti + o, ivec2(0), tm), 0).g, w = (o.x == 1 ? tf.x : 1. - tf.x) * (o.y == 1 ? tf.y : 1. - tf.y); tar += w * step(.83, k); ob += w * step(.5, k) * step(k, .83); sq += w * step(.17, k) * step(k, .5); }
+            float most = max(fpw.x, fpw.y); vec2 at = vP.xz * slabDir;
+            if (sq + ob > .5) { vec4 s = flags(at, sq > ob ? vec2(.6) : vec2(.9, .6), .004, grit, vec2(most)); float id = h21(vec2(s.x * 57., 9.));
+              col = vec3(.255, .253, .243) * mix(.84, 1.13, s.x) * mix(1., .8, step(.93, id)) * (1. + .3 * grit - .5 * s.y); nm = vec3(bump * .5 + slabDir * s.zw * .32, 1.); }
+            else if (tar > .5) { vec2 v = vP.xz / 1.9; float g = clamp(texture(cA, vec3(v, 5.)).g / .219 - 1., -.6, .8), dig = step(.95, h21(floor(at / vec2(5.2, 1.1) + 7.))), cut = 0.; vec2 e = abs(fract(at / vec2(5.2, 1.1)) - .5) * vec2(5.2, 1.1); cut = smoothstep(most + .02, 0., min(2.6 - e.x, .55 - e.y)) * dig;   // here and there a trench dug and filled
+              col = vec3(.128, .126, .123) * (1. + .6 * g + .4 * (h21(floor(vP.xz * 170.)) - .5) * (1. - smoothstep(.002, .012, most))) * mix(1., .87, dig) * (1. - .35 * cut); nm = vec3((texture(nA, vec3(v, 5.)).xy * 2. - 1.) * .9, 1.); }
+          }
           float pz = smoothstep(.4, .6, gA.g), gr = lawnEdge.x, se = smoothstep(.4, .6, gB.b) * step(d, 0.), climb = length(vNw.xz) / max(vNw.y, .1), vic = uCity * step(-190., vP.x) * step(vP.x, -108.) * step(52., vP.z) * step(vP.z, 132.) * smoothstep(.17, .2, climb) * (1. - gr) * step(gC.g, .3), st = max(smoothstep(.4, .6, gC.r) * smoothstep(.13, .19, climb), vic), ya = smoothstep(.4, .6, gC.b), wa = smoothstep(.45, .55, gC.g);
           // The scan has 20 courses of ten pavers. Shift by whole stones at the mortar
           // joints and retain the original UV derivatives so the seams don't blur.

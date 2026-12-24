@@ -107,6 +107,7 @@ export function country(ctx, L, store) {
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { const c = cells.get(key(i, j)); if (!c || c.hidden || c.centre) continue; const d = Math.hypot(c.x + T / 2 - e.x, c.z + T / 2 - e.z); if (d > REACH || !store.tile(i, j) && Math.hypot(c.x + T / 2, c.z + T / 2) < 3500) continue; if (!c.stuff && room-- <= 0) { stale = true; continue; } const s = c.stuff ?? stuff(c); copy(houses, s.b, c.x - ox, c.z - oz, d > 1250); copy(d < near ? fine : rough, s.w, c.x - ox, c.z - oz, d > 1000); }
     for (const p of [houses, rough, fine]) { p.g.instanceCount = p.n; p.m.visible = p.n > 0; p.data.clearUpdateRanges(); p.data.addUpdateRange(0, p.n * 12); p.data.needsUpdate = true; }
   }
+  let asBlocks = false;
   return {
     group, height, reshape,
     /** A tile has been built (or taken away): the far version makes room (or comes back). First the land, then, when the tile's own houses stand, the far ones. */
@@ -114,10 +115,12 @@ export function country(ctx, L, store) {
     clear(i, j, on) { const c = cells.get(key(i, j)); if (c && c.hidden !== on) { c.hidden = on; stale = true; } },
     /** out: metres from the centre's edge; plain: the centre is drawn as blocks */
     update(e, out, plain) {
-      if (plain !== town.visible) { town.visible = plain; for (const c of cells.values()) if (c.centre) land.setVisibleAt(c.id, plain); }
-      if (out > 2400) town.visible = false; const k = smooth(clamp((out - 1300) / 1500, 0, 1)); horizon.visible = k > .01; veil.opacity = k * (ctx.scene.fog.density ? .4 : 1); if (ctx.W.north?.skyline) ctx.W.north.skyline.visible = out < 5400;
+      if (plain !== asBlocks) { asBlocks = plain; for (const c of cells.values()) if (c.centre) land.setVisibleAt(c.id, plain); }
+      town.visible = plain && out <= 2400; const k = smooth(clamp((out - 1300) / 1500, 0, 1)); horizon.visible = k > .01; veil.opacity = k * (ctx.scene.fog.density ? .4 : 1); if (ctx.W.north?.skyline) ctx.W.north.skyline.visible = out < 5400;
       if (stale && ++count > 12 || Math.hypot(e.x - at.x, e.z - at.z) > 90) fill(e);
     },
+    /** Is the coarse land drawn where the centre's own ground is? */
+    get plain() { return asBlocks; },
     get size() { return { squares: cells.size, houses: houses.n, trees: rough.n + fine.n }; }
   };
 }
