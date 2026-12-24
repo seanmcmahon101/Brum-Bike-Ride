@@ -5,7 +5,7 @@ import { loadWorld } from './world.js';
 import { daylight } from './daylight.js';
 import { horizon } from './horizon.js';
 import { readNorth, openNorth } from './north.js';
-import { slim } from './slim.js'; import { reach } from './reach.js';
+import { slim } from './slim.js'; import { reach } from './reach.js'; import { warm } from './warm.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view'), cover = document.getElementById('cover');
 const say = t => { const p = cover?.querySelector('p'); if (p) p.textContent = t; };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -54,7 +54,7 @@ async function start() {
     if (frames === 8) { window.__ready = true; cover?.classList.add('gone'); setTimeout(() => cover?.remove(), 700); }
     requestAnimationFrame(frame);
   }
-  if (!q.has('serial')) { say('Mixing the paint'); const t = performance.now(); try { await Promise.race([render.compile(), new Promise(r => setTimeout(r, 20000))]); } catch (e) { console.warn('shaders', e); } console.log('shaders', Math.round(performance.now() - t) + ' ms'); last = performance.now(); }
+  if (!q.has('serial')) { say('Mixing the paint'); const t = performance.now(); try { await Promise.race([render.compile(), new Promise(r => setTimeout(r, 20000))]); } catch (e) { console.warn('shaders', e); } const u = performance.now(); let n = 0; try { n = await warm(ctx, render); } catch (e) { console.warn('warm', e); } console.log(`shaders ${Math.round(u - t)} ms, first pictures of ${n} things ${Math.round(performance.now() - u)} ms`); last = performance.now(); }
   requestAnimationFrame(frame);
 }
 start().catch(e => { ctx.errors.push(String(e.stack || e)); console.error(e); say('This browser could not start the ride. Try an up-to-date Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); });
