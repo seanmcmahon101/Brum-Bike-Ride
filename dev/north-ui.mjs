@@ -1,0 +1,8 @@
+// node dev/north-ui.mjs   Pictures of the little map, the street name and the big map in the north -> dev/out/north/ui-*.png
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try { const p = await b.newPage(), log = [], wait = ms => new Promise(r => setTimeout(r, ms)); p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text().slice(0, 300))); await p.setViewport({ width: 1280, height: 720 });
+  await p.goto('http://localhost:5199/?go=1'); await p.waitForFunction('window.__ready', { timeout: 90000 }); const at = async (n, x, z, d) => { await p.evaluate(async (x, z, d) => { const c = window.__ctx; c.mods.bike.goTo(x, z, d); do await new Promise(r => requestAnimationFrame(r)); while (c.north.busy); }, x, z, d); await wait(2500); await p.screenshot({ path: `dev/out/north/ui-${n}.png` }); };
+  await at('parade', 4940, -6150, .2); await at('under', 2704, -3170, .3); await p.evaluate(() => window.__ctx.mods.hud.setMap(true)); await wait(1500); await p.screenshot({ path: 'dev/out/north/ui-map.png' }); for (let i = 0; i < 14; i++) { await p.mouse.move(800, 360); await p.mouse.wheel({ deltaY: 300 }); } await wait(2500); await p.screenshot({ path: 'dev/out/north/ui-all.png' });
+  console.log(await p.evaluate(() => ({ plate: document.querySelector('.plate')?.textContent, near: document.querySelector('.near')?.textContent, errors: window.__ctx.errors })), log);
+} finally { await b.close(); }

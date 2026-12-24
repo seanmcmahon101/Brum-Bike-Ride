@@ -30,11 +30,10 @@ const CFINDS = [
   ['Gas Street Basin', -640, 385, 52, 'Two canals meet here. For years a bar of stone kept their water apart, and goods were carried across by hand.'],
 ];
 /** The same for the ride north to Sutton Coldfield; only used where that part of the map is there */
-const NORTH = [['Aston Hall', 'The great house above the park', 1064, -2840, 0], ['Erdington High Street', 'Shops, buses and the way north', 4170, -4880, 20], ['Six Ways, Erdington', 'Where the roads meet', 3830, -4640, 40], ['Wylde Green', 'Shops along the Birmingham Road', 4940, -6150, 0], ['Boldmere', 'A village street with a theatre', 4330, -6450, 340], ['The Parade, Sutton', 'The middle of town', 5080, -8960, 10], ['Holy Trinity, Sutton', 'The old church on the hill', 5290, -9290, 0], ['Sutton Park, Town Gate', 'Into the great park', 4760, -9410, 290]];
-const NSIGHTS = [['Aston Hall', 1064, -2890], ['Salford Circus', 2440, -3300], ['Erdington Abbey', 4330, -5336], ['Brookvale Park', 2349, -4276], ['Highbury Theatre', 4466, -6396], ['Sutton Town Hall', 5078, -9536], ['Holy Trinity', 5306, -9323], ['Sutton Park', 4560, -9500]];
+const NORTH = [['Salford Circus', 'Under Spaghetti Junction', 2704, -3170, 20], ['Erdington High Street', 'Shops, buses and the way north', 4170, -4880, 20], ['Six Ways, Erdington', 'Where the roads meet', 3830, -4640, 40], ['Wylde Green', 'Shops along the Birmingham Road', 4940, -6150, 0], ['Boldmere', 'A village street with a theatre', 4330, -6450, 340], ['The Parade, Sutton', 'The middle of town', 5080, -8960, 10], ['Holy Trinity, Sutton', 'The old church on the hill', 5290, -9290, 0], ['Sutton Park, Town Gate', 'Into the great park', 4760, -9410, 290]];
+const NSIGHTS = [['Spaghetti Junction', 2700, -3230], ['Erdington Abbey', 4330, -5336], ['Highbury Theatre', 4466, -6396], ['Sutton Town Hall', 5078, -9536], ['Holy Trinity', 5306, -9323], ['Sutton Park', 4560, -9500]];
 const NFINDS = [
-  ['Aston Hall', 1064, -2870, 70, 'Built for Sir Thomas Holte between 1618 and 1635. A cannonball hole from the siege of 1643 can still be seen in the great staircase.'],
-  ['Spaghetti Junction', 2520, -3330, 170, 'Gravelly Hill Interchange opened in May 1972. Roads, railways, rivers and canals all cross here.'],
+  ['Spaghetti Junction', 2700, -3215, 110, 'Gravelly Hill Interchange opened in May 1972. Roads, railways, rivers and canals all cross here.'],
   ['Erdington Abbey', 4330, -5336, 60, 'The church opened in 1850. Benedictine monks came here from Germany in 1876.'],
   ['Highbury Theatre', 4466, -6396, 45, 'A play-reading group of 1924 wanted a stage of its own. This one opened in May 1942, in the middle of the war.'],
   ['Holy Trinity, Sutton', 5306, -9323, 50, 'There has been a church here since the 1200s. Bishop Vesey, who won the town its royal charter in 1528, is buried inside.'],
@@ -90,7 +89,7 @@ export async function create(ctx) {
   ui.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a]?.(b); }); mini.onclick = () => setMap(true); mini.onkeydown = e => { if (e.key === 'Enter') setMap(true); };
   addEventListener('keydown', e => { if (e.repeat || q.has('view')) return; if (e.code === 'KeyM' && player.started) setMap(!mapOpen); else if (e.code === 'KeyH' && player.started && !mapOpen && !restOpen) document.body.classList.toggle('bare'); else if (e.code === 'Escape' || e.code === 'KeyP') { if (mapOpen) setMap(false); else if (player.started) setRest(!restOpen); } else if (e.code === 'Enter' && !player.started && !mapOpen && e.target.tagName !== 'BUTTON') begin(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && player.started && !mapOpen && !q.has('go')) setRest(true); });
-  for (const [n, what, x, z, d] of PLACES) { const li = el(`<li><button type="button">${n}<small>${what}</small></button></li>`); li.firstChild.onclick = () => travel(x, z, d); map.querySelector('ul').append(li); }
+  for (const [n, what, x, z, d] of PLACES) { const li = el(`<li><button type="button">${n}<small>${what}</small></button></li>`); li.firstChild.onclick = () => travel(x, z, d); if (N && n === NORTH[0][0]) map.querySelector('ul').append(el('<li class="part">On the way to Sutton</li>')); map.querySelector('ul').append(li); }
 
   // ---- big map: drag, zoom, click to go
   const cam = { x: 0, z: 0, s: 1 }; let bw = 0, bh = 0;
@@ -98,9 +97,9 @@ export async function create(ctx) {
   function clamp() { const f = (v, a, b, r) => b - a < 2 * r ? (a + b) / 2 : Math.min(b - r, Math.max(a + r, v)); cam.x = f(cam.x, B.x0, B.x1, bw / 2 / cam.s); cam.z = f(cam.z, B.z0, B.z1, bh / 2 / cam.s); }
   function drawBig() { const r = big.width / bw, g = bg; g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dcd8cc'; g.fillRect(0, 0, bw, bh); g.setTransform(r * cam.s, 0, 0, r * cam.s, r * (bw / 2 - cam.x * cam.s), r * (bh / 2 - cam.z * cam.s)); g.imageSmoothingQuality = 'high'; if (N) north(g, cam.x - bw / 2 / cam.s, cam.z - bh / 2 / cam.s, cam.x + bw / 2 / cam.s, cam.z + bh / 2 / cam.s); g.drawImage(sheet, x0, z0, w, h); g.setTransform(r, 0, 0, r, 0, 0);
     const P = (x, z) => [bw / 2 + (x - cam.x) * cam.s, bh / 2 + (z - cam.z) * cam.s]; g.textAlign = 'center'; g.textBaseline = 'middle'; const used = []; const room = (a, b, t) => !used.some(u => Math.abs(u[0] - a) < (u[2] + t) * .5 && Math.abs(u[1] - b) < 24);
-    g.font = '600 14px "Cabin Variable"'; for (const [n, x, z] of SIGHTS) used.push([...P(x, z), g.measureText(n).width]);
+    g.font = '600 14px "Cabin Variable"'; const named = []; for (const [n, x, z] of [...SIGHTS].reverse()) { const [a, b] = P(x, z), t = g.measureText(n).width; if (cam.s > .25 || room(a, b, t + 8)) { used.push([a, b, t]); named.push([n, a, b]); } }
     g.font = '500 13px "Cabin Variable"'; for (const l of labels) { const [a, b] = P(l.x, l.z), t = g.measureText(l.n).width + 12; if (a < -50 || b < -50 || a > bw + 50 || b > bh + 50 || t > l.total * cam.s || t > l.piece * cam.s * 1.8 || !room(a, b, t)) continue; used.push([a, b, t]); g.save(); g.translate(a, b); g.rotate(l.a); g.lineWidth = 4; g.strokeStyle = '#fffd'; g.strokeText(l.n, 0, 0); g.fillStyle = '#2a2c2f'; g.fillText(l.n, 0, 0); g.restore(); }
-    g.font = '600 14px "Cabin Variable"'; for (const [n, x, z] of SIGHTS) { const [a, b] = P(x, z); g.lineWidth = 4; g.strokeStyle = '#f3f2ecdd'; g.strokeText(n, a, b); g.fillStyle = '#7d3f30'; g.fillText(n, a, b); }
+    g.font = '600 14px "Cabin Variable"'; for (const [n, a, b] of named) { g.lineWidth = 4; g.strokeStyle = '#f3f2ecdd'; g.strokeText(n, a, b); g.fillStyle = '#7d3f30'; g.fillText(n, a, b); }
     for (const [, , x, z] of PLACES) { const [a, b] = P(x, z); g.beginPath(); g.arc(a, b, 7, 0, 7); g.fillStyle = '#b4202c'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); }
     for (const [n, x, z] of FINDS) { const [a, b] = P(x, z); mark(g, a, b + 17, 6, seen.has(n)); }
     if (player.started) { const [a, b] = P(player.pos.x, player.pos.z); arrow(g, a, b, player.heading, 11); } }

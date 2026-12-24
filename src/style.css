@@ -53,6 +53,7 @@ body.bare .here, body.bare .keys, body.bare .tools, body.bare .card { visibility
 .sheet aside .tally { color: var(--tram); font-weight: 600; }
 .sheet ul { margin: 0; padding: 0; list-style: none; }
 .sheet li button { width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; background: none; text-align: left; line-height: 1.25; }
+.sheet li.part { margin: 14px 10px 4px; font-weight: 600; color: #7d3f30; }
 .sheet li button:hover { background: #17181a14; }
 .sheet li small { display: block; font-size: 15px; color: #55585c; }
 #ui .shut { position: absolute; right: 18px; top: 18px; background: var(--ink); z-index: 2; }
