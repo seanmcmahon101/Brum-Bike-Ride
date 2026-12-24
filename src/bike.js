@@ -481,23 +481,32 @@ export async function create(ctx) {
 
   // ---- the ride
   // three discs stand for the bike when it meets something: [metres forward of the rear wheel, radius]
-  const DISCS = [[1.02, .25], [.62, .37], [0, .30]], RHO = .3;                       // RHO: how easily it swings round compared with being pushed (m2)
-  const S = { x: 0, z: 0, h: 0, v: 0, st: 0, k: 0, bend: 0, y: 0, vy: 0, roll: 0, pitch: 0, crank: 0, push: 0, spin: 0, back: 0, stuck: 0, turn: 0, dist: 0, thud: 0, rub: 0, surf: 2, rail: false, sett: false }, P0 = { x: 0, z: 0, h: 0, y: 0, k: 0 }, home = { x: 0, z: 0, h: 0 }, input = controls.state;
+  const DISCS = [[1.04, .20], [.62, .22], [0, .20]], RHO = .3;                       // RHO: how easily it swings round compared with being pushed (m2)
+  const S = { x: 0, z: 0, h: 0, v: 0, st: 0, k: 0, bend: 0, y: 0, vy: 0, roll: 0, pitch: 0, crank: 0, push: 0, spin: 0, back: 0, dist: 0, thud: 0, rub: 0, surf: 2, rail: false, sett: false, pin: 0, tick: 0, swerve: 0, veer: 0, rise: 0 }, P0 = { x: 0, z: 0, h: 0, y: 0, k: 0 }, home = { x: 0, z: 0, h: 0 }, input = controls.state;
   const setts = (() => { const c = document.createElement('canvas'), i = W.tex.b.image; c.width = 720; c.height = 600; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 720, 600); const d = g.getImageData(0, 0, 720, 600).data, o = new Uint8Array(720 * 600); for (let k = 0; k < o.length; k++) o[k] = d[k * 4 + 2] > 120; return (x, z) => { const a = floor((x - W.meta.x0) / W.meta.w * 720), b = floor((z - W.meta.z0) / W.meta.h * 600); return a >= 0 && b >= 0 && a < 720 && b < 600 && o[b * 720 + a] === 1; }; })();
   const cellOf = (x, z) => floor((x - W.meta.x0) * 3) * 65536 + floor((z - W.meta.z0) * 3), rails = new Set(); for (const l of W.things.rails) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = hypot(dx, dz) || 1; for (const o of [-.7175, .7175]) for (let t = 0; t < L; t += .15) rails.add(cellOf(l[i] + dx * t / L - dz / L * o, l[i + 1] + dz * t / L + dx / L * o)); }
   // slim street furniture that the mask leaves out; on a grid of 8 m squares
   const posts = new Map(), pk = (x, z) => floor(x / 8) * 4096 + floor(z / 8); for (const [n, r] of [['bollard', .1], ['lamp', .11], ['signal', .1]]) for (const p of W.things.points[n] || []) if (W.surface(p[0], p[1]) !== 0) { const k = pk(p[0], p[1]); posts.has(k) || posts.set(k, []); posts.get(k).push({ x: p[0], z: p[1], r }); }
-  const near = []; let nearN = 0;
+  const near = [], cars = []; let nearN = 0, carN = 0;
   function gather() {                                                                 // what could be hit in the next frame
-    nearN = 0; const own = ctx.mods.street?.obstacles; for (const l of [ctx.mods.traffic?.obstacles, ctx.mods.people?.obstacles, own]) if (l) for (const o of l) { if (nearN < 60 && abs(o.x - S.x) < o.r + 6 && abs(o.z - S.z) < o.r + 6) near[nearN++] = o; }
+    nearN = carN = 0; const own = ctx.mods.street?.obstacles; for (const l of [ctx.mods.traffic?.obstacles, ctx.north?.kits.life?.k.obstacles]) if (l) for (const o of l) if (o.r >= .6 && carN < 60 && abs(o.x - S.x) < 26 && abs(o.z - S.z) < 26) cars[carN++] = o; for (const l of [ctx.mods.traffic?.obstacles, ctx.mods.people?.obstacles, own]) if (l) for (const o of l) { if (nearN < 60 && abs(o.x - S.x) < o.r + 6 && abs(o.z - S.z) < o.r + 6) near[nearN++] = o; }
     if (ctx.north) nearN = ctx.north.hits(S.x, S.z, near, nearN);
     if (!own) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = posts.get(pk(S.x + a * 8, S.z + b * 8)); if (l) for (const o of l) if (nearN < 60 && abs(o.x - S.x) < 6 && abs(o.z - S.z) < 6) near[nearN++] = o; }
   }
   const still0 = calm ? 0 : 1, CRUISE = 9, SPRINT = 17.95, drag = v => .07 + .0042 * v * v;            // metres a second: 20 mph, and 40 mph flat out
-  function height(x, z) { const g = W.ground(x, z), s = W.surface(x, z); return s === 4 ? g + .11 + .035 * abs(sin(g * PI / .155)) : s === 1 ? g : g + .11; }        // steps rattle
+  /** What a wheel stands on: an edge is spread over the length of the tyre's footprint and the give of arms and knees. */
+  function roll(f) { const a = sin(S.h), b = -cos(S.h); let y = 0; for (const [e, w] of [[-.28, .15], [-.12, .22], [0, .26], [.12, .22], [.28, .15]]) y += w * height(S.x + a * (f + e), S.z + b * (f + e)); return y; }
+  function height(x, z) { const g = W.ground(x, z), s = W.surface(x, z); return s === 4 ? g + .11 + .022 * abs(sin(g * PI / .155)) : s === 1 ? g : g + .11; }        // steps rattle
 
   /** Free space round a point f metres ahead and e metres to the right. */
   function space(f, e) { const x = S.x + sin(S.h) * f + cos(S.h) * e, z = S.z - cos(S.h) * f + sin(S.h) * e; let d = free(x, z); for (let i = 0; i < nearN; i++) if (near[i].r < .6) d = min(d, hypot(x - near[i].x, z - near[i].z) - near[i].r); return d; }
+  /** Is there room beside what is f metres ahead? -1 left, 1 right, 0 no: then it is a wall. */
+  function way(f) { for (const e of [.45, .65, .9, 1.2, 1.6]) { const r = space(f, e), l = space(f, -e); if (max(l, r) > .23) return r >= l ? 1 : -1; } return 0; }
+  /** How fast to turn (radians a second) so as to miss a slim thing on the line of travel; 0 if there is none, or no way past. */
+  function ahead(v) {
+    const far = 1.4 + min(v * .6, 9); for (let f = 1.3; f < far; f += .3) { const c = S.k * f * f * .5; if (space(f, c) > .3) continue;
+      for (const e of [.5, .8, 1.15, 1.5]) { const r = space(f, c + e), l = space(f, c - e); if (max(l, r) < .36) continue; const side = abs(r - l) < .1 && S.swerve ? sign(S.swerve) : r >= l ? 1 : -1; return side * atan2(e, max(f - 1, .5)) * max(2.2, v / max(f - 1, .6) * 1.3); } return 0; } return 0;
+  }
 
   function step(dt) {
     P0.x = S.x; P0.z = S.z; P0.h = S.h; P0.y = S.y; P0.k = S.k;
@@ -505,34 +514,43 @@ export async function create(ctx) {
     // steering: the faster, the gentler; the lean never asks for more than half a g
     S.st += (wish - S.st) * (1 - exp(-dt / (abs(wish) > abs(S.st) ? .16 : .11))); const kmax = min(.5, mix(3.2, 4.6, step01(6, 14, S.v)) / (S.v * S.v + .01)); S.k += (S.st * kmax - S.k) * (1 - exp(-dt / .06));
     // pedals, brakes, wind, hills
-    const s = (W.ground(S.x + fx * 1.2, S.z + fz * 1.2) - W.ground(S.x - fx * .4, S.z - fz * .4)) / 1.6, steep = abs(s) > .3 || surf === 4, sprint = input.sprint && pedal > 0, soft = surf === 3 ? .62 : 1, top = pedal * (sprint ? SPRINT : CRUISE) * soft * (steep ? s > 0 ? .17 : .36 : 1);
-    let a = -clamp(9.81 * s / sqrt(1 + s * s), -1.7, 1.7), v = S.v; const still = abs(v) < .12 && pedal === 0;
-    if (pedal > 0 && v < top) { let p = min(sprint ? 3.6 : 2.1, drag(top) + .9 * (top - v) + (steep ? 0 : 7 * clamp(s, 0, .1))); if (v < 1.1) p = max(p, .7 - a); a += p; }
-    const rough = surf === 3 ? .35 + .1 * abs(v) : S.sett ? .06 : 0; if (abs(v) > .01) a -= sign(v) * (drag(v) + rough); if (steep && abs(v) > 2.3) a -= sign(v) * 7 * (abs(v) - 2.3); if (abs(v) > 20) a -= sign(v) * 4 * (abs(v) - 20);
+    const s = (W.ground(S.x + fx * 1.2, S.z + fz * 1.2) - W.ground(S.x - fx * .4, S.z - fz * .4)) / 1.6, steps = surf === 4, steep = steps || abs(s) > .3, climb = steep && s > .06, sprint = input.sprint && pedal > 0, soft = surf === 3 ? .62 : 1; let top = pedal * (sprint ? SPRINT : CRUISE) * soft; top = climb ? min(top, 3.2 * pedal) : steps ? min(top, 7.5 * pedal) : top;
+    let a = -clamp(9.81 * s / sqrt(1 + s * s), -1.7, climb ? 3 : 1.7), v = S.v; const still = abs(v) < .12 && pedal === 0;
+    if (pedal > 0 && v < top) { let p = min(sprint ? 3.6 : 2.1, drag(top) + .9 * (top - v) + (steep ? 0 : 7 * clamp(s, 0, .1))); if (v < 1.1 || climb) p = max(p, .7 - a); a += p; }
+    const rough = surf === 3 ? .35 + .1 * abs(v) : S.sett ? .06 : 0; if (abs(v) > .01) a -= sign(v) * (drag(v) + rough); if (steps && abs(v) > 7.5) a -= sign(v) * 1.6 * (abs(v) - 7.5); if (abs(v) > 20) a -= sign(v) * 4 * (abs(v) - 20);
     if (brake > 0 && v > .05) { v = max(0, v + min(a, 0) * dt - 6.2 * brake * dt); S.back = 0; } else if (brake > 0) { S.back += dt; if (S.back > .3) v += (-1.1 * brake - v) * (1 - exp(-dt / .25)); else v = min(v, 0) * exp(-dt * 8); } else if (still) { v *= exp(-dt * 14); S.back = 0; } else { S.back = 0; const w = v + a * dt; v = pedal === 0 && v * w < 0 ? 0 : w; if (v < 0 && pedal === 0) v *= exp(-dt * 5); }   // feet on the ground at rest, also on a hill
     // move, then push out of what is in the way
     let turn = clamp(v * S.k, -1.25, 1.25); if (abs(v) < .5) turn += wish * .75 * (1 - abs(v) * 2) * (pedal > 0 || brake > 0 || abs(v) < .1 && go ? 1 : 0);          // shuffle round on the spot
-    S.h += turn * dt; const wx = sin(S.h) * v * dt, wz = -cos(S.h) * v * dt; S.x += wx; S.z += wz; let hit = 0, bump = 0;
+    S.h += turn * dt; const wx = sin(S.h) * v * dt, wz = -cos(S.h) * v * dt; S.x += wx; S.z += wz; let hit = 0, hx = 0, hz = 0, hat = 0;
     for (let n = 0; n < 4; n++) {
       let worst = .0008, nx = 0, nz = 0, at = 0, give = 1;
       for (const [o, r] of DISCS) {
         const px = S.x + sin(S.h) * o, pz = S.z - cos(S.h) * o, d = free(px, pz); if (r - d > worst) { const gx = free(px + .3, pz) - free(px - .3, pz), gz = free(px, pz + .3) - free(px, pz - .3), l = hypot(gx, gz); if (l > 1e-4) { worst = r - d; nx = gx / l; nz = gz / l; at = o; give = 1; } }
         if (n < 2) for (let i = 0; i < nearN; i++) { const b = near[i], ex = px - b.x, ez = pz - b.z, l = hypot(ex, ez), p = r * .8 + b.r - l; if (p > worst && l > 1e-3) { worst = p; nx = ex / l; nz = ez / l; at = o; give = b.r > .3 ? .3 : .6; } }
       }
-      if (!nx && !nz) break; worst = min(worst * give, .12); const c = sin(S.h) * at * nz + cos(S.h) * at * nx, m = worst / (1 + c * c / RHO); S.x += nx * m; S.z += nz * m; S.h += c * m / RHO; hit += worst; if (!n && at > 1 && nx * sin(S.h) - nz * cos(S.h) < -.5) bump = nx * cos(S.h) + nz * sin(S.h) >= 0 ? 1 : -1;   // c > 0 swings clockwise
+      if (!nx && !nz) break; worst = min(worst * give, .12); const c = sin(S.h) * at * nz + cos(S.h) * at * nx, m = worst / (1 + c * c / RHO); S.x += nx * m; S.z += nz * m; S.h += c * m / RHO; hit += worst; if (!n) { hx = nx; hz = nz; hat = at; }
     }
-    if (hit) { const got = ((S.x - P0.x) * sin(S.h) - (S.z - P0.z) * cos(S.h)) / dt, lost = v > 0 ? clamp(v - got, 0, v) : clamp(v - got, v, 0); if (abs(lost) > 1.1) { S.thud = max(S.thud, abs(lost)); S.vy += .12 * min(abs(lost), 5); } v -= lost; if (lost > .8) v = -min(.45, lost * .1); v *= 1 - .9 * dt; S.rub = .15; }
-    // a tree or a post dead ahead: swing past it on the open side, a little before you touch it if you do not steer yourself
-    const early = !bump && v > 1 && abs(wish) < .2 && space(1.15 + min(.3 * v, 1.3 + max(0, v - 9.5) * .25), 0) < .16; if (early || bump && (v > .05 || pedal > 0)) { const f = early ? 1.15 + min(.3 * v, 1.3 + max(0, v - 9.5) * .25) : 1.45, r = space(f, .9), l = space(f, -.9); if (max(l, r) > .32) S.h += (abs(r - l) < .12 ? bump || 1 : sign(r - l)) * (early ? 1.1 : 2.4) * dt; }
+    if (hit) {
+      const dx = sin(S.h), dz = -cos(S.h), on = -(hx * dx + hz * dz) * sign(v || 1), slim = v > 0 && on > .25 ? way(hat + .3) : 0, fresh = !S.rub, was = v; S.rub = .15;    // on: 0 along it, 1 square into it
+      if (slim) { if (fresh) v *= 1 - .3 * on; S.x += cos(S.h) * slim * 2.6 * dt; S.z += sin(S.h) * slim * 2.6 * dt; S.h += slim * 1.2 * dt; S.pin = 0; }      // a post, a bin, a tree: brush past it
+      else if (on < .72) { const side = cos(S.h) * hx + sin(S.h) * hz; if (v > 0) S.h += sign(side) * min(on * 9, 4) * dt; v *= 1 - min(1, on * on * 3 + .3) * dt; }                 // a wall at an angle: the bike turns along it
+      else { const got = ((S.x - P0.x) * dx + (S.z - P0.z) * dz) / dt; v = v > 0 ? clamp(got, 0, v) : clamp(got, v, 0); }
+      if (!slim) { const got = hypot(S.x - P0.x, S.z - P0.z) / dt; S.pin = got < abs(v) * .4 ? S.pin + dt : 0; if (S.pin > .12) v = min(v, got); }      // wedged
+      const lost = abs(was) - abs(v); if (lost > 1.1) { S.thud = max(S.thud, lost); S.vy += .06 * min(lost, 5); } else if (fresh && on * abs(was) > 2) S.thud = max(S.thud, 1.6);
+    } else S.pin = 0;
+    // something slim ahead, and nobody steering: a small swerve round it, and back onto the old line
+    if (abs(wish) < .25 && v > 1.5) { if (S.tick = (S.tick + 1) % 4) ; else S.swerve = ahead(v); const w = S.swerve; if (w) { const d = clamp(w * dt, -1.5 * dt, 1.5 * dt); S.h += d; S.veer = clamp(S.veer + d, -.7, .7); } else if (S.veer) { const d = clamp(S.veer * 2.2 * dt, -.8 * dt, .8 * dt); S.h -= d; S.veer = abs(S.veer) < .01 ? 0 : S.veer - d; } } else S.swerve = S.veer = 0;
+    // a car in the way: ease off behind it instead of running into it
+    if (v > 1.5) { const fx = sin(S.h), fz = -cos(S.h); let gap = 99; for (let i = 0; i < carN; i++) { const o = cars[i], x = o.x - S.x, z = o.z - S.z, f = x * fx + z * fz; if (f < 1.2) continue; const e = -x * fz + z * fx - S.k * f * f * .5; if (abs(e) < o.r + .12) gap = min(gap, f - o.r - 1.9); } const most = sqrt(18 * max(0, gap)) + .4; if (v > most) v = max(most, v - 9 * dt); }
     S.rub = max(0, S.rub - dt); S.v = abs(v) < .004 ? 0 : v;
-    // held against a wall: step back and turn to the open side
-    if (pedal > 0 && S.v < .35 && S.rub > 0) { S.stuck += dt; if (S.stuck > .5) { if (!S.turn) { let l = 0, r = 0; for (let i = 1; i < 9; i++) { const e = i * .3; for (let d = .6; d < 7; d += .4) if (free(S.x + sin(S.h + e) * d, S.z - cos(S.h + e) * d) < .4) break; else r += d / i; for (let d = .6; d < 7; d += .4) if (free(S.x + sin(S.h - e) * d, S.z - cos(S.h - e) * d) < .4) break; else l += d / i; } S.turn = r >= l ? 1 : -1; } S.h += S.turn * 1.3 * dt; S.v = -.5; S.rub = .15; } if (S.stuck > 5) back(); } else { S.stuck = max(0, S.stuck - dt * 3); if (!S.stuck) S.turn = 0; }
+    // held against a wall and steering: roll back a little to get round
+    if (pedal > 0 && abs(wish) > .3 && abs(S.v) < .5 && S.rub > 0) { S.v = -.7; S.rub = .15; }
     if (free(S.x, S.z) < .02) { S.bad = (S.bad || 0) + dt; if (S.bad > .12) back(); } else S.bad = 0;
     // height: both wheels, softened by tyres, arms and knees
-    const ya = height(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT), yb = height(S.x + sin(S.h) * REAR, S.z - cos(S.h) * REAR), Yt = mix(yb, ya, .35), wob = still0 * clamp(abs(S.v) / 5, 0, 1.2) * (surf === 3 ? .012 : S.sett ? .0065 : surf === 2 ? .0022 : .0014); S.dist += abs(S.v) * dt;
+    const ya = roll(FRONT), yb = roll(REAR), Yt = mix(yb, ya, .35), wob = still0 * clamp(abs(S.v) / 5, 0, 1.2) * (surf === 3 ? .012 : S.sett ? .0065 : surf === 2 ? .0022 : .0014); S.dist += abs(S.v) * dt; S.rise += (clamp(s, -.6, .6) * S.v - S.rise) * (1 - exp(-dt / .08));
     const r = rails.size && rails.has(cellOf(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT)); if (r && !S.rail && abs(S.v) > .8) { S.vy += .10; S.clunk = 1; } S.rail = r;
-    if (abs(ya - (S.ya ?? ya)) > .06 && abs(S.v) > .5) S.clunk = 1; S.ya = ya; S.vy += ((Yt + wob * (sin(S.dist * 7.1) + sin(S.dist * 12.7 + 1) + .6 * sin(S.dist * 23.3)) - S.y) * 230 - (S.vy - S.v * sin(S.pitch)) * 21) * dt; S.vy = clamp(S.vy, -3, 3); S.y += S.vy * dt;
-    if (abs(S.y - Yt) > .5) { S.y = Yt; S.vy = 0; } const pt = atan2(ya - yb, FRONT - REAR); S.pitch += (pt - S.pitch) * (1 - exp(-dt / .07));
+    if (abs(ya - (S.ya ?? ya)) > .012 && abs(S.v) > .5) S.clunk = 1; S.ya = ya; S.vy += ((Yt + wob * (sin(S.dist * 7.1) + sin(S.dist * 12.7 + 1) + .6 * sin(S.dist * 23.3)) - S.y) * 230 - (S.vy - S.rise) * 21) * dt; S.vy = clamp(S.vy, -3, 3); S.y += S.vy * dt;
+    if (abs(S.y - Yt) > .5) { S.y = Yt; S.vy = 0; } const pt = atan2(ya - yb, FRONT - REAR); S.pitch += (pt - S.pitch) * (1 - exp(-dt / .09));
     const lt = atan2(S.v * abs(S.v) * S.k, 9.81) * .8; S.roll += (lt - S.roll) * (1 - exp(-dt / .12)); S.bend += (clamp(S.k * 1.1 * (1 + abs(S.v) * .08) + (abs(S.v) < 1 ? S.st * .16 : 0), -.62, .62) - S.bend) * (1 - exp(-dt / .05)); S.spin = (S.spin + S.v * dt / WHEEL) % (2 * PI);
     if (pedal > 0 && S.v > .05 && S.v < top + .4) S.crank = (S.crank + 10.6 * (1 - exp(-S.v / 4.4)) * dt) % (2 * PI); S.push = mix(S.push || 0, pedal > 0 && S.v < top + .4 ? 1 : 0, 1 - exp(-dt / .15));
   }
@@ -541,7 +559,7 @@ export async function create(ctx) {
   function goTo(x, z, heading = S.h) {
     [x, z] = W.hold(x, z); if (ctx.north && !ctx.north.ready(x, z)) { S.v = 0; ctx.north.jump(x, z).then(ok => ok && goTo(x, z, heading)); return true; } let best = null;   // a place that has to be fetched first: the screen goes dark for a moment
     search: for (let r = 0; r < 220; r += r < 12 ? .5 : 2) for (let i = 0, n = max(1, Math.round(r * 5)); i < n; i++) { const a = i / n * 2 * PI, u = x + sin(a) * r, v = z - cos(a) * r, s = W.surface(u, v); if (s !== 1 && s !== 2) continue; for (const e of [0, .35, -.35, .8, -.8, 1.57, -1.57, PI]) if (clear(u, v, heading + e)) { best = [u, v, heading + e]; break search; } }
-    if (!best) return false; [S.x, S.z, S.h] = best; Object.assign(S, { v: 0, st: 0, k: 0, bend: 0, vy: 0, roll: 0, stuck: 0, turn: 0, thud: 0, bad: 0, ya: undefined }); S.y = mix(height(S.x + sin(S.h) * REAR, S.z - cos(S.h) * REAR), height(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT), .35); Object.assign(P0, { x: S.x, z: S.z, h: S.h, y: S.y, k: 0 }); cam.h = S.h; cam.fresh = true; controls.look.x = controls.look.y = 0; acc = 0; return true;
+    if (!best) return false; [S.x, S.z, S.h] = best; Object.assign(S, { v: 0, st: 0, k: 0, bend: 0, vy: 0, roll: 0, thud: 0, bad: 0, pin: 0, swerve: 0, veer: 0, rise: 0, ya: undefined }); S.y = mix(height(S.x + sin(S.h) * REAR, S.z - cos(S.h) * REAR), height(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT), .35); Object.assign(P0, { x: S.x, z: S.z, h: S.h, y: S.y, k: 0 }); cam.h = S.h; cam.fresh = true; controls.look.x = controls.look.y = 0; acc = 0; return true;
   }
   const streets = []; for (const l of Object.values(W.names.streets).flat()) for (let i = 0; i + 3 < l.length; i += 2) streets.push([l[i], l[i + 1], l[i + 2], l[i + 3]]);
   /** Key R: onto the nearest street, along it, the way you were going. */
