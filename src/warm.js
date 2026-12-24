@@ -2,8 +2,9 @@
 const LAYER = 31, LOT = 100;
 export async function warm(ctx, render) {
   const { scene, camera, sun } = ctx, was = [], counts = [], drawn = [], lights = new Set(), seen = new Set();
+  ctx.mods.bike?.group?.traverse(o => seen.add(o));   // the bike is in the very first picture anyway, and not ready before it
   scene.traverse(o => { if (o.isLight) { o.layers.enable(LAYER); for (let p = o; p; p = p.parent) lights.add(p); } });
-  scene.traverse(o => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || lights.has(o) || !o.geometry.attributes.position) return;
+  scene.traverse(o => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || lights.has(o) || seen.has(o) || !o.geometry.attributes.position) return;
     // one of each kind is enough: the same paint on the same sort of mesh is the same shader
     const kind = [o.material].flat().map(m => m.uuid).join() + '|' + (o.customDepthMaterial?.uuid ?? '') + '|' + Object.keys(o.geometry.attributes).join() + '|' + o.castShadow + o.receiveShadow + !!o.instanceColor; if (seen.has(kind)) return;
     for (let p = o; p; p = p.parent) if (!p.visible && lights.has(p)) return;   // another lamp switched on would change every shader
