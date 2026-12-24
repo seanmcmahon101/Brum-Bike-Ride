@@ -47,6 +47,8 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
   const kits = {}, wrong = (n, e) => { if (ctx.errors.length < 20) ctx.errors.push(`north/${n}: ` + (e?.stack || e)); }, only = q.get('kits')?.split(','); const from = q.get('view') || q.get('at') || '-163,112', [sx, sz] = from.split(',').map(Number), origin = { x: Math.round(sx / T) * T, z: Math.round(sz / T) * T };
   for (const n of NAMES) { if (only && !only.includes(n)) continue; const f = kitFiles[`./north/${n}.js`]; if (!f) { wrong(n, 'no such kit yet'); continue; } const t0 = performance.now(); try { const k = await (await f()).create(ctx); k.setOrigin?.(origin.x, origin.z); if (k.group) root.add(k.group); kits[n] = { k, rate: .08, bad: 0 }; console.log('north/' + n, Math.round(performance.now() - t0) + ' ms'); } catch (e) { wrong(n, e); } }
 
+  if (!only || only.includes('life')) { const t0 = performance.now(); try { const k = await (await import('./north/life.js')).create(ctx); k.setOrigin(origin.x, origin.z); root.add(k.group); kits.life = { k, rate: .08, bad: 0 }; console.log('north/life', Math.round(performance.now() - t0) + ' ms'); } catch (e) { wrong('life', e); } }   // cars and people: they need the streets, not items
+
   // ---- fetching: two workers unzip, decode and build the meshes
   const line = (n, f) => Float32Array.from({ length: n + 1 }, (_, k) => f(k * 3)), e = 1e-3, rim = { x0: X0, z0: Z0, x1: X1, z1: Z1, n: line(CW / 3, a => old.ground(X0 + a, Z0)), s: line(CW / 3, a => old.ground(X0 + a, Z1)), w: line(CH / 3, a => old.ground(X0, Z0 + a)), e: line(CH / 3, a => old.ground(X1, Z0 + a)) };
   const workers = [0, 1].map(() => { const w = new Worker(new URL('./north/ground-worker.js', import.meta.url), { type: 'module' }); w.postMessage({ rim, base }); w.onmessage = ({ data }) => arrive(data); w.onerror = v => { wrong('ground-worker', v.message); for (const t of tiles) if (t.state === 1) t.state = 0; broken = true; }; return w; });
@@ -54,7 +56,7 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
   function arrive(d) {
     const t = slot(d.i, d.j); flying--; if (d.error) { t.fails = (t.fails ?? 0) + 1; t.drop = false; t.state = t.fails < 4 ? 5 : -1; setTimeout(() => { if (t.state === 5 || t.state === -1) t.state = 0; }, Math.min(700 * t.fails ** 2, 15000)); if (t.fails === 4) wrong(`t/${d.i}_${d.j}`, d.error); return; }   // a hiccup of the network: ask again
     if (t.drop) { t.drop = false; t.state = 0; for (const k of ['a', 'bb', 'c']) d[k]?.close?.(); return; }
-    Object.assign(t, { state: 2, data: d, H: d.H, mask: d.mask, roads: d.roads, solid: [], close: false }); W.version++; loaded++; count++;
+    Object.assign(t, { state: 2, data: d, H: d.H, mask: d.mask, roads: d.roads, oneway: d.oneway, solid: [], close: false }); kits.life?.k.tile(t, true); W.version++; loaded++; count++;
     // first the ground, then the land round it bends to its edge, then what stands on it; at last the far houses go
     t.jobs = [...floor.steps(t), () => land.cover(t.i, t.j, true)]; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !isCentre(t.i + a, t.j + b) && !slot(t.i + a, t.j + b)?.H) t.jobs.push(() => land.reshape(t.i + a, t.j + b));
     if (kits.houses?.k.wall) { const by = new Map(d.items.houses.map(o => [o.s, o])); for (const o of d.items.big) if (o.k === 'wing' && by.has(o.hs)) o.wall = kits.houses.k.wall(by.get(o.hs)); }   // an extension has the brick of its house
@@ -69,7 +71,7 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
   /** Hands a kit the items of a tile, as many at a time as fit into a frame. */
   function give(t, n, items) { let i = 0; return () => { const K = kits[n]; if (!K) return; const m = K.k.whole ? items.length : Math.min(items.length - i, Math.max(4, Math.min(60, 1.5 / K.rate | 0))), t0 = performance.now(); try { const some = items.slice(i, i + m); t.ids.push([n, K.k.add(some)]); if (K.k.solids) harden(t, K.k.solids(some)); } catch (e) { wrong(n, e); delete kits[n]; root.remove(K.k.group); return; } K.rate = K.rate * .7 + (performance.now() - t0) / m * .3; i += m; return i < items.length; }; }
   function free(t) {
-    if (t.state === 1) { t.drop = true; return; } if (t.state < 2) return; count--; freed++; t.state = 4; t.H = t.mask = t.roads = t.solid = null; W.version++; land.cover(t.i, t.j, false); land.clear(t.i, t.j, false);
+    if (t.state === 1) { t.drop = true; return; } if (t.state < 2) return; kits.life?.k.tile(t, false); count--; freed++; t.state = 4; t.H = t.mask = t.roads = t.solid = null; W.version++; land.cover(t.i, t.j, false); land.clear(t.i, t.j, false);
     t.jobs = [...t.ids.map(([n, id]) => () => { try { kits[n]?.k.remove(id); } catch (e) { wrong(n, e); } }), () => { floor.remove(t); t.data = null; t.ids = []; t.state = 0; }];
   }
   let ticks = 0; const dir = new THREE.Vector3();
@@ -98,12 +100,12 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
 
   const was = new THREE.Vector3(sx, 0, sz), later = []; let hurry = 0;
   const api = ctx.north = {
-    busy: false, index, centre, known: (x, z) => centre(x, z) || !!at(x, z)?.mask, ready, built, jump: go, kits, land, spine: index.spine, asleep: k => asleep[k] === true,
+    busy: false, base, index, centre, known: (x, z) => centre(x, z) || !!at(x, z)?.mask, ready, built, jump: go, kits, land, spine: index.spine, asleep: k => asleep[k] === true,
     get settled() { return !jump && !flying && !kits.decks?.k.busy?.() && !tiles.some(t => t.jobs.length || (t.state === 0 || t.state === 5) && t.d < KEEP); }, get stats() { return { count, loaded, freed, flying, jobs: tiles.reduce((s, t) => s + t.jobs.length, 0), out: Math.round(out), ...floor.size, ...land.size }; },
     /** The nearest road: { x, z, h (heading along it), d, name, district, c (class), w }. ok(x, z) may refuse a place. */
     road(x, z, ok, named) { let best = null, bd = 1e9; around(x, z, t => { const r = t.roads; if (r) for (let k = 0; k < r.length; k += 7) { if (named && !named(r[k + 4])) continue; const dx = r[k + 2] - r[k], dz = r[k + 3] - r[k + 1], u = Math.min(1, Math.max(0, ((x - r[k]) * dx + (z - r[k + 1]) * dz) / (dx * dx + dz * dz || 1))), px = r[k] + dx * u, pz = r[k + 1] + dz * u, d = Math.hypot(px - x, pz - z); if (d < bd && (!ok || ok(px, pz))) { bd = d; const s = index.streets[r[k + 4]] ?? []; best = { x: px, z: pz, h: Math.atan2(dx, -dz), d, name: s[0], district: s[1], c: r[k + 5], w: r[k + 6] }; } } return true; }); return best; },
     /** Trees, posts and parked cars round a place, for the bike: writes { x, z, r } into list from place n on. */
-    hits(x, z, list, n) { for (let b = -8; b <= 8; b += 8) for (let a = -8; a <= 8; a += 8) { const t = at(x + a, z + b), l = t?.solid?.[((x + a - t.x) / 8 | 0) + 30 * ((z + b - t.z) / 8 | 0)]; if (l) for (const o of l) if (n < 60 && Math.abs(o.x - x) < o.r + 4 && Math.abs(o.z - z) < o.r + 4) list[n++] = o; } return n; },
+    hits(x, z, list, n) { for (let b = -8; b <= 8; b += 8) for (let a = -8; a <= 8; a += 8) { const t = at(x + a, z + b), l = t?.solid?.[((x + a - t.x) / 8 | 0) + 30 * ((z + b - t.z) / 8 | 0)]; if (l) for (const o of l) if (n < 60 && Math.abs(o.x - x) < o.r + 4 && Math.abs(o.z - z) < o.r + 4) list[n++] = o; } for (const o of kits.life?.k.obstacles ?? []) if (n < 60 && Math.abs(o.x - x) < o.r + 4 && Math.abs(o.z - z) < o.r + 4) list[n++] = o; return n; },
     update(dt, t) {
       if (landed && --landed.n < 0) landed = null; const c = jump ?? landed ?? camera.position; if (!Number.isFinite(c.x + c.z)) return; const far = Math.hypot(c.x - was.x, c.z - was.z); focus.set(c.x, 0, c.z); was.copy(focus); if (far > 300) hurry = 600;   // the still camera of the tests jumps without a word
       if (far > 5 || ticks++ % 10 === 0) { choose(); rest(); }

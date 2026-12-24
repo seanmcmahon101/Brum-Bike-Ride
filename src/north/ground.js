@@ -38,5 +38,5 @@ export function grounds(ctx) {
     const e = camera.position, dx = Math.max(t.x - e.x, 0, e.x - t.x - T), dz = Math.max(t.z - e.z, 0, e.z - t.z - T), d = Math.hypot(dx, dz), H = ctx.horizon, on = d < 40 || !H || H.sees(t.x + T / 2, t.z + T / 2, T * .71, t.data.hi + 1);
     const close = d < NEAR + (t.close ? 25 : 0); t.close = close; t.near.visible = on && close; t.far.visible = on && !close; if (t.marks) t.marks.visible = on && close; for (const k of t.kerbs) k.visible = on && d < KERBS; t.skin.u.uEye.value.set(e.x - t.x + t.skin.u.uOff.value.x, e.y, e.z - t.z + t.skin.u.uOff.value.y);
   }
-  return { group, steps, remove, update() { for (const t of live) show(t); }, get size() { return { live: live.size, spare: spare.length }; } };
+  return { group, steps, remove, update() { for (const t of live) show(t); }, get size() { return { live: live.size, spare: spare.length, odd: spare.filter(s => s.odd).length + [...live].filter(t => t.skin.odd).length }; } };
 }

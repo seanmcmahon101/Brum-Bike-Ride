@@ -144,13 +144,22 @@ if __name__=="__main__":
     for j in np.flatnonzero(q.any(1)): r=np.flatnonzero(np.diff(np.concatenate(([0],q[j].astype("i1"),[0])))); bank+=[box(X0+a*3,Z0+j*3,X0+b*3,Z0+j*3+3) for a,b in zip(r[::2],r[1::2])]
     bank=U(bank).buffer(1.5).simplify(1.6); L["works"]=L["works"].difference(bank); L["hardland"]=L["hardland"].difference(bank); say("banks",int(bank.area))
     hard=U([walk,paths,L["plaza"],L["steps"],L["hardland"].difference(U([L["lawn"],L["park"],L["garden"]])),L["works"].difference(L["lawn"]),L["school"].intersection(U([p.buffer(9) for p,_,t in B if t["building"] in("school","college","hospital","university","yes")]))])
-    hard=hard.difference(U([L["water"],L["wood"].difference(U([walk,paths]))])).union(L["steps"]).difference(CENTRE).difference(fast).intersection(AREA.buffer(24)).difference(cutting); water=L["water"].difference(U([fast,walk,S0])).difference(CENTRE); green=U([L[k] for k in("park","lawn","wood","pitch","grave")]+[bank]).union(L["school"]).difference(U([hard,fast,water,S0])); say("pavements",int(hard.area),"green",int(green.area),"water",int(water.area))
+    hard=hard.difference(U([L["water"],L["wood"].difference(U([walk,paths]))])).union(L["steps"]).difference(CENTRE).difference(fast).intersection(AREA.buffer(24)).difference(cutting); hard=hard.union(U([hard,fast]).buffer(.85).buffer(-.87).difference(U([fast,L["water"],L["garden"]]).buffer(.01))).intersection(AREA.buffer(24)).difference(CENTRE).difference(cutting)      # no ribbons of grass narrower than a stride
+    water=L["water"].difference(U([fast,walk,S0])).difference(CENTRE); green=U([L[k] for k in("park","lawn","wood","pitch","grave")]+[bank]).union(L["school"]).difference(U([hard,fast,water,S0])); say("pavements",int(hard.area),"green",int(green.area),"water",int(water.area))
     # ---- the land: nothing one drives or walks on may be a cliff
     for p in polys(water): pass
     wm=np.array(raster([water]))>0; g=np.where(wm,nd.percentile_filter(g,30,9),g); g=nd.gaussian_filter(g,1.6); NX,NZ=W//3,H//3; gx=np.clip(np.arange(NX+1)*3,0,W-1); gz=np.clip(np.arange(NZ+1)*3,0,H-1); G=(g[np.ix_(gz,gx)]-BASE).astype("f8"); xs,zs=X0+np.arange(NX+1)*3,Z0+np.arange(NZ+1)*3
     M=json.load(open("public/world/meta.json")); HC=np.frombuffer(gzip.decompress(open("public/world/height.binz","rb").read()),"<u2").reshape(M["nz"]+1,M["nx"]+1)/500.
     XX,ZZ=np.meshgrid(xs,zs); cx,cz=np.clip(XX,-720,720),np.clip(ZZ,-600,600); far=np.hypot(XX-cx,ZZ-cz); hc=HC[((cz+600)/3).round().astype(int),((cx+720)/3).round().astype(int)]; near=(cx>=X0)&(cx<=X0+W)&(cz>=Z0)&(cz<=Z0+H); gi=np.clip((cz-Z0)/3,0,NZ).round().astype(int),np.clip((cx-X0)/3,0,NX).round().astype(int)
     k=np.clip(1-far/60,0,1)*near; k=k*k*(3-2*k); G0=G.copy(); G=G+k*(hc-G0[gi]); G[far==0]=hc[far==0]; say("centre and north meet; they were apart by up to",round(float(abs(hc-G0)[(far==0)&near].max()),2),"m, half of it under",round(float(np.median(abs(hc-G0)[(far==0)&(near)])),2))
+    # water lies flat: lakes at one height, canals and rivers fall gently along their length
+    wn=np.array(raster([water.buffer(3.2)]))[np.ix_(gz,gx)]>0; wn&=far>6; lo=nd.minimum_filter(np.where(wn,G,1e3),3); lakes=[(np.array(raster([p.buffer(3.2)]))[np.ix_(gz,gx)]>0)&wn for p in polys(water) if p.area>2500 and p.length**2/p.area<70]
+    def still(G,free):
+        z=np.where(wn,lo,0); n=nd.gaussian_filter(wn.astype("f8"),14); v=np.where(wn,nd.gaussian_filter(z,14)/np.maximum(n,1e-9),G)
+        for m in lakes: 
+            if m.any(): v[m]=np.median(lo[m])
+        return np.where(wn&free,v,G)
+    G=still(G,np.ones_like(wn))
     fixed=(far==0); hm=np.array(raster([hard],1,raster([fast])))>0; hm=nd.binary_dilation(hm)&~(np.array(raster([cutting]))>0); c=hm.reshape(NZ,3,NX,3).any((1,3)); st=np.array(raster([L["steps"].buffer(1)]))>0; s=st.reshape(NZ,3,NX,3).any((1,3)); wc=nd.binary_erosion(wm).reshape(NZ,3,NX,3).all((1,3))
     lim=np.where(c,.08,np.where(s,.4,1.2)); lim[s]=np.where(c[s],.08,.4); ex=np.full((NZ+1,NX),9.); ez=np.full((NZ,NX+1),9.); ex[:-1]=lim; ex[1:]=np.minimum(ex[1:],lim); ez[:,:-1]=lim; ez[:,1:]=np.minimum(ez[:,1:],lim); w=(~fixed).astype("f8"); before=G.copy()
     def slope(G): a,b,cc,d=G[:-1,:-1],G[:-1,1:],G[1:,:-1],G[1:,1:]; return np.maximum(np.hypot(b-a,d-b),np.hypot(d-cc,cc-a))/3
@@ -171,6 +180,7 @@ if __name__=="__main__":
         if r%40==0: say("levelling",r,len(todo),"squares",round(worst,3))
         todo=nxt
         if not todo: break
+    hn=np.zeros_like(wn); hn[:-1,:-1]|=c; hn[1:,:-1]|=c; hn[:-1,1:]|=c; hn[1:,1:]|=c; G=still(G,~hn&~fixed)                                  # where levelling pulled at the water
     c=c&(np.array(raster([AREA]))[1::3,1::3]>0); s0,s1=slope(before),slope(G); say("paved m2 over 12, 20, 36 %: before",[int((c&(s0>v)).sum()*9) for v in(.12,.2,.36)],"after",[int((c&(s1>v)).sum()*9) for v in(.12,.2,.36)],"land moved at most",round(float(abs(G-before).max()),1),"m")
     a_,b_,c_,d_=G[:-1,:-1],G[:-1,1:],G[1:,:-1],G[1:,1:]; near=nd.binary_dilation(hm.reshape(NZ,3,NX,3).any((1,3)),iterations=2); bad=[]      # what is still steep, at the sides of bridges, is bank and not pavement
     for m,o in((np.hypot(b_-a_,d_-b_)/3>.12,((0,0),(3,0),(3,3))),(np.hypot(d_-c_,c_-a_)/3>.12,((0,0),(3,3),(0,3)))):

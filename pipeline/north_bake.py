@@ -168,7 +168,7 @@ def rows():
     # ---- trees from the first laser echo: every crown is a real one
     top=first-dtm; block=np.array(raster([p.buffer(1.4) for p in solid]+[q["l"].buffer(q["w"]/2+3) for q in d["deck"]]))>0; top=np.where(block,0,top); top[(top<0)|(top>34)|(np.array(raster([d["AREA"]]))==0)|np.isnan(lidar("first"))|np.isnan(lidar("ground"))]=0; sm=nd.gaussian_filter(top,.8); pk5=nd.maximum_filter(sm,5); pk9=nd.maximum_filter(sm,9); dens=nd.uniform_filter((top>2).astype("f4"),3)
     pk=(sm>=pk5)&(sm>2.6)&(dens>.85)&((sm<9)|(sm>=pk9)); zi,xi=np.nonzero(pk); woods=[p.simplify(.6) for p in polys(d["L"]["wood"].difference(U_([fast.buffer(1.5),hard.buffer(.8),water,unary_union([p.buffer(3) for p in solid])]))) if p.area>60]; wt=STRtree(woods) if woods else None
-    xs,zs=xi+X0+.5,zi+Z0+.5; pt=shapely.points(xs,zs); ok=~shapely.contains_xy(fast.buffer(.4),xs,zs)
+    xs,zs=xi+X0+.5,zi+Z0+.5; pt=shapely.points(xs,zs); ok=~shapely.contains_xy(fast.buffer(.4),xs,zs)&~shapely.contains_xy(water.buffer(.6),xs,zs)
     if wt: ok[wt.query(pt,predicate="within")[0]]=False
     trees=[[float(a),float(b),float(min(top[c,e]*1.02,28)),"",zlib.crc32(f"{a},{b}".encode())&65535] for a,b,c,e,o in zip(xs,zs,zi,xi,ok) if o]; say("trees",len(trees),"woods",len(woods))
     # ---- street furniture
