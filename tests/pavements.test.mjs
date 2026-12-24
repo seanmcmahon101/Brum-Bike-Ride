@@ -13,7 +13,8 @@ export function* triangles(P) {
     yield [Math.hypot((u * vz - v * uz) / A, (v * ux - u * vx) / A), area, X, Z, kindOf(P, X, Z, cl[a])];
   }
 }
-export const steep = (P, over = STEEP) => [...triangles(P)].filter(q => q[0] > over && q[4] !== 3 && q[4] !== 5 && !(P.name === 'centre' && (q[4] === 0 || q[4] === 4) && soft(q[2], q[3])));
+// in the north `hard` says a metre at a time what is paved; slivers under half a square metre that nobody can reach, between a wall and a lawn, do not count
+export const steep = (P, over = STEEP) => [...triangles(P)].filter(q => q[0] > over && q[4] !== 3 && q[4] !== 5 && !(P.name === 'centre' && (q[4] === 0 || q[4] === 4) && soft(q[2], q[3])) && !(P.hard && q[4] === 0 && q[1] < .5) && !(P.hard && P.hard[Math.floor(q[3] - P.z0) * 240 + Math.floor(q[2] - P.x0)] !== 1 && q[4] !== 1));
 const tell = L => L.sort((a, b) => b[0] - a[0]).slice(0, 12).map(q => `\n  ${(q[0] * 100).toFixed(0)} % ${NAME[q[4]]} at x ${q[2].toFixed(0)}, z ${q[3].toFixed(0)} (${q[1].toFixed(1)} m2)`).join('');
 const all = [...pieces()], [centre, ...north] = all;
 for (const P of [centre]) {

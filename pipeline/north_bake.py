@@ -49,7 +49,7 @@ def rows():
         k=t["building"]
         if k in HOME and 27<p.area<(200 if k not in("apartments","flats") else 0) and not has[i] and not (inworks[i] and k=="yes") and not any(q in t for q in("shop","amenity","office")): 
             q=box_of(i); 
-            if q[1]-q[0]>3.2 and q[3]-q[2]>3.8: home[i]=True; dim[i]=q
+            if 3.2<q[1]-q[0]<17 and 3.8<q[3]-q[2]<15: home[i]=True; dim[i]=q
     say("homes",int(home.sum()))
     comp={}
     def group(i):
@@ -73,7 +73,9 @@ def rows():
     for g in G:
         i0=g[0]; st=street(i0); di=district(*cen[i0]); share=np.mean(narrow[st]); h=rnd(st,"age"); victorian=di in OLD and (share>.4 or len(g)>2 and h<.45); ws=[dim[i][1]-dim[i][0] for i in g]
         def row(kind,parts,rw,w=None):
-            f,u,_=body[parts[0]]; q=[dim[i] for i in parts]; a0,a1=min(v[0] for v in q),max(v[1] for v in q); v1=float(np.median([v[3] for v in q])); v0=float(np.median([v[2] for v in q])); raw.append([kind,parts,f,u,a0,a1,v0,v1,rw,victorian,st,di])
+            f,u,_=body[parts[0]]
+            for i in parts[1:]: body[i]=(f,u,body[i][2]); dim[i]=box_of(i)         # measured along one and the same line
+            q=[dim[i] for i in parts]; a0,a1=min(v[0] for v in q),max(v[1] for v in q); v1=float(np.median([v[3] for v in q])); v0=float(np.median([v[2] for v in q])); raw.append([kind,parts,f,u,a0,a1,v0,v1,rw,victorian,st,di])
         u=body[i0][1]; g.sort(key=lambda i:-float(cen[i]@u))                 # from the left end, seen from the street
         if len(g)==1:
             w=ws[0]; row("semi" if w>10.4 and dim[g[0]][3]-dim[g[0]][2]<w*.86 and rnd(B[i0][1],"p")<.75 else "detached",g,0)
@@ -145,15 +147,28 @@ def rows():
         g=dict(k=k,p=[v for q in c.tolist() for v in q],y=r2(min(L.y(c[:,0],c[:,1]))),e=r2(e),r=r2(max(e,r)),fl=int(flr),age=age,front=fr,s=zlib.crc32(str(id).encode())&65535)
         if t.get("name") and k in("church","school","civic","pub","tower","flats") and k!="pub": g["name"]=t["name"][:40]
         big.append((float(cen[i][0]),float(cen[i][1]),g))
+    # what a house has beyond its plain box: outriggers, kitchens, garages at the side
+    body_of=collections.defaultdict(list)
+    for k,o in enumerate(out):
+        for i in o[11]: body_of[i].append(k)
+    for i,ks in body_of.items():
+        rest=solid[i].difference(unary_union([rect(out[k][1],out[k][2],out[k][3],out[k][4],out[k][5]).buffer(.12,join_style="mitre") for k in ks])).buffer(-.45,join_style="mitre").buffer(.45,join_style="mitre")
+        for g in polys(rest):
+            if g.area<3.5: continue
+            g=shapely.geometry.polygon.orient(Polygon(g.simplify(.15).exterior),1); c=np.array(g.exterior.coords)[:-1]; q=shapely.points(g.representative_point().coords)[0]; k=min(ks,key=lambda k:rect(*out[k][1:6]).distance(q)); H_=rect(*out[k][1:6]); o=out[k]
+            x0,z0,x1,z1=g.bounds; m=np.array([(a,b) for a in np.arange(x0+.4,x1,.6) for b in np.arange(z0+.4,z1,.6) if g.buffer(-.4).contains(Point(a,b))]); h=None
+            if len(m)>3: gy=float(np.median(L.y(m[:,0],m[:,1]))); h=np.maximum(zz(last,m),-99)-gy; h=h[h>1.7]; h=None if len(h)<.5*len(m) else h
+            e,r=(2.5,2.8) if h is None else (float(np.percentile(h,20)),float(np.percentile(h,85))); r=min(r,o[7]-.1); e=max(2.1,min(e,r-.15,o[6]+.3)); r=max(r,e+.15)
+            big.append((float(q.x),float(q.y),dict(k="wing",p=[v for w in c.tolist() for v in w],y=r2(min(L.y(c[:,0],c[:,1]))),e=r2(e),r=r2(r),fl=2 if e>4.1 else 1,age=o[8],front=[],at=[n for n in range(len(c)) if H_.distance(Point((c[n]+c[(n+1)%len(c)])/2))<.35],hs=houses[k][12],s=zlib.crc32(repr((i,round(q.x,1))).encode())&65535)))
     say("others",collections.Counter(b[2]["k"] for b in big))
     # ---- trees from the first laser echo: every crown is a real one
-    top=first-dtm; block=np.array(raster([p.buffer(1.4) for p in solid]+[q["l"].buffer(q["w"]/2+3) for q in d["deck"]]))>0; top=np.where(block,0,top); top[(top<0)|(top>34)]=0; sm=nd.gaussian_filter(top,.8); pk5=nd.maximum_filter(sm,5); pk9=nd.maximum_filter(sm,9); dens=nd.uniform_filter((top>2).astype("f4"),3)
+    top=first-dtm; block=np.array(raster([p.buffer(1.4) for p in solid]+[q["l"].buffer(q["w"]/2+3) for q in d["deck"]]))>0; top=np.where(block,0,top); top[(top<0)|(top>34)|(np.array(raster([d["AREA"]]))==0)|np.isnan(lidar("first"))|np.isnan(lidar("ground"))]=0; sm=nd.gaussian_filter(top,.8); pk5=nd.maximum_filter(sm,5); pk9=nd.maximum_filter(sm,9); dens=nd.uniform_filter((top>2).astype("f4"),3)
     pk=(sm>=pk5)&(sm>2.6)&(dens>.85)&((sm<9)|(sm>=pk9)); zi,xi=np.nonzero(pk); woods=[p.simplify(.6) for p in polys(d["L"]["wood"].difference(U_([fast.buffer(1.5),hard.buffer(.8),water,unary_union([p.buffer(3) for p in solid])]))) if p.area>60]; wt=STRtree(woods) if woods else None
     xs,zs=xi+X0+.5,zi+Z0+.5; pt=shapely.points(xs,zs); ok=~shapely.contains_xy(fast.buffer(.4),xs,zs)
     if wt: ok[wt.query(pt,predicate="within")[0]]=False
     trees=[[float(a),float(b),float(min(top[c,e]*1.02,28)),"",zlib.crc32(f"{a},{b}".encode())&65535] for a,b,c,e,o in zip(xs,zs,zi,xi,ok) if o]; say("trees",len(trees),"woods",len(woods))
     # ---- street furniture
-    things={k:[] for k in("lamp","stop","signal","post","bin","bench","cabinet","sign","car")}; D=load(); taken=[]
+    things={k:[] for k in("lamp","stop","signal","post","bin","bench","cabinet","sign","car","pole")}; D=load(); taken=[]
     def by_kerb(q,out=.55):
         """beside the kerb of the nearest road, looking at it"""
         q=np.array(q); k=MT.nearest(Point(q)); l=ML[k]; c=shapely.get_coordinates(l.interpolate(l.project(Point(q))))[0]; v=q-c; n=float(np.hypot(*v)); 
@@ -180,6 +195,12 @@ def rows():
                 cell[c].append(q); things["lamp"].append((float(q[0]),float(q[1]),math.atan2(m[1]*sd,-m[0]*sd)))
                 if rnd(r["id"],round(t))<.07: things["cabinet"].append((float(q[0]+m[0]*4),float(q[1]+m[1]*4),math.atan2(m[1]*sd,-m[0]*sd)))
             t+=gapl/2 if False else gapl*.62
+        if r["name"] and r["k"] in("residential","unclassified") and rnd(r["name"],"wires")<.62:       # telephone poles, along one side of the street
+            sg=1 if rnd(r["name"],"side")<.5 else -1; t=11+10*rnd(r["id"],"w")
+            while t<l.length-4:
+                a,b=l.interpolate(t-.5),l.interpolate(t+.5); m=np.array([b.x-a.x,b.y-a.y]); m/=np.hypot(*m) or 1; q=np.array([(a.x+b.x)/2,(a.y+b.y)/2])+np.array([-m[1],m[0]])*sg*(r["w"]/2+.5)
+                if not fast.contains(Point(q)) and not ST.query(Point(q),predicate="intersects").size and all((q[0]-o[0])**2+(q[1]-o[1])**2>9 for o in cell[int(q[0]//20),int(q[1]//20)]): things["pole"].append((float(q[0]),float(q[1]),math.atan2(m[1]*sg,-m[0]*sg)))
+                t+=36+8*rnd(r["id"],round(t),"w")
         if r["name"] and l.length>25:
             a,b=l.interpolate(7),l.interpolate(8); m=np.array([b.x-a.x,b.y-a.y]); q=np.array([a.x,a.y])+np.array([-m[1],m[0]])*(r["w"]/2+1.7)
             if not fast.contains(Point(q)) and not ST.query(Point(q),predicate="intersects").size: things["sign"].append((float(q[0]),float(q[1]),math.atan2(m[1],-m[0]),sid[r["name"]]))
@@ -207,7 +228,15 @@ def rows():
     for r in road:
         c=[tuple(q) for q in r["l"].coords]
         for a,b in zip(c,c[1:]): w=math.dist(a,b)*PEN.get(r["k"],1 if r["k"] in("primary","secondary","tertiary","trunk") else 1.25); adj[key(a)].append((key(b),w)); adj[key(b)].append((key(a),w))
-    nodes=list(adj); NP=np.array(nodes); way=[]
+    good={key(c) for r in road if r["k"] in("primary","secondary","tertiary","trunk") for c in r["l"].coords}; seen=set(); net=set()          # the way points sit on proper streets of the largest joined-up net
+    for n in adj:
+        if n in seen: continue
+        g=[n]; seen.add(n)
+        for a in g:
+            for b,w in adj[a]:
+                if b not in seen: seen.add(b); g.append(b)
+        if len(g)>len(net): net=set(g)
+    nodes=[n for n in adj if n in net and n in good]; NP=np.array(nodes); way=[]
     vp=[nodes[int(np.argmin(((NP-np.array(game(*p)))**2).sum(1)))] for p in WAY]
     for a,b in zip(vp,vp[1:]):
         dist={a:0}; prev={}; Q=[(0,a)]
@@ -286,7 +315,7 @@ def tile(ij):
     for r in np.arange(1.5,125,1.5): lit*=sh(round(sz/hl*r),round(sx/hl*r))<g0+.3+r*sy/hl
     up=lambda a:nd.zoom(nd.gaussian_filter(a,.8),2,order=1); yl=unary_union([r["l"].buffer(r["w"]/2+1.4,cap_style="flat") for k in TR["road"].query(wide) if (r:=L.road[k])["k"] in("primary","secondary","trunk","tertiary")] or [Polygon()]).intersection(wide)
     gsoft=(1-rd)*(1-hd)*(1-wa)*(1-(wk>0)*(gn==0)); decks=[]
-    for k in TR["deck"].query(R):
+    for k in TR["deck"].query(R):                                          # kinds: 0 road, 1 rail, 2 footbridge, 3 a road carried by the land
         q=L.deck[k]; p=q["p"]; c=[own(x,z) for x,_,z in p]
         for n in range(len(p)):                                            # each piece belongs to the tile its start lies in
             if c[n] and n+1<len(p):
@@ -296,13 +325,14 @@ def tile(ij):
     head=lambda H:dict(b=H,houses=[[q[0],r2(q[1]-x0),r2(q[2]-z0),round(q[3],4),*map(r2,q[4:8]),*q[8:]] for q in R_["houses"] if own(q[1],q[2])],big=[{**b,"p":loc(b["p"])} for x,z,b in R_["big"] if own(x,z)],plots=[[r2(q[0]-x0),r2(q[1]-z0),round(q[2],4),r2(q[3]),r2(q[4]),*q[5:]] for q in R_["plots"] if own(q[0],q[1])],
         trees=[[r2(t[0]-x0),r2(t[1]-z0),r2(t[2]),*t[3:]] for t in trees],woods=[loc(flat(list(p.exterior.coords)[:-1])) for w in R_["woods"] if w.intersects(R) for p in polys(w.intersection(R)) if p.area>30],things={k:[[r2(q[0]-x0),r2(q[1]-z0),*[round(v,3) for v in q[2:]]] for q in l] for k,l in th.items()},lines=[[k,*loc(flat(l.coords))] for k,l in bars if l.length>.6],
         roads=[[R_["sid"].get(r["name"],-1),CL.get(r["k"].replace("_link",""),2),r2(r["w"]),int(r["one"]),loc(flat(l.coords))] for k in TR["road"].query(R) if not (r:=L.road[k])["drive"] for l in lines(r["l"].intersection(R)) if l.length>1],decks=[q[:3] for q in decks],rail=[loc(flat(l.coords)) for q in L.rail if q.intersects(R) for l in lines(q.intersection(R)) if l.length>1])
-    d=pack(head,dict(h=np.round((h+50)*200).astype("<u2").tobytes(),qx=v[:,0].astype("<u2").tobytes(),qz=v[:,1].astype("<u2").tobytes(),cl=v[:,2].astype("u1").tobytes(),ix=np.array(tri,"<u4").tobytes(),mask=m.tobytes(),a=webp(0,sd/4+.5,soft(pz),soft(gsoft)),bb=webp(88,up(sky),up(lit),np.where(rd>0,ras(yl,x0,z0),0)),c=webp(0,soft(st*(1-rd)),soft(wa*(1-rd)),soft((wk>0)&(rd==0)&(hd==0)&(gn==0))))); (OUT/"t"/f"{i}_{j}.binz").write_bytes(d); return i,j,len(d),len(tri)
+    d=pack(head,dict(h=np.round((h+50)*200).astype("<u2").tobytes(),qx=v[:,0].astype("<u2").tobytes(),qz=v[:,1].astype("<u2").tobytes(),cl=v[:,2].astype("u1").tobytes(),ix=np.array(tri,"<u4").tobytes(),mask=m.tobytes(),hard=(((rd>0)|(hd>0)|(st>0))[::2,::2]*1+(st>0)[::2,::2]).astype("u1").tobytes(),a=webp(0,sd/4+.5,soft(pz),soft(gsoft)),bb=webp(88,up(sky),up(lit),np.where(rd>0,ras(yl,x0,z0),0)),c=webp(0,soft(st*(1-rd)),soft(wa*(1-rd)),soft((wk>0)&(rd==0)&(hd==0)&(gn==0))))); (OUT/"t"/f"{i}_{j}.binz").write_bytes(d); return i,j,len(d),len(tri)
 SUN=json.load(open("pipeline/sun.json"))["dir"]
 if __name__=="__main__":
     a=sys.argv[1:]; only=[tuple(map(int,q.split(","))) for q in a if "," in q]
     if "--tiles" not in a:
         rows(); dt=fill(lidar("ground"))-BASE; la=fill(lidar("last"))-BASE; d=pickle.load(open("data/north/land.pkl","rb")); s=np.array(raster([b[0] for b in d["B"]]))>0; np.save("data/north/surf.npy",np.where(s,np.maximum(la,dt),dt).astype("f4")); np.save("data/north/base.npy",dt.astype("f4")); del dt,la,s,d
     (OUT/"t").mkdir(parents=True,exist_ok=True); todo=only or tiles()
+    if not only: [f.unlink() for f in (OUT/"t").glob("*.binz")]
     with mp.Pool(5,start) as p: done=[]; [done.append(q) for q in p.imap_unordered(tile,todo)]
     r=pickle.load(open(PK,"rb"))
     if not only: json.dump(dict(tiles=sorted(q[:3] for q in done),streets=r["streets"],spine=r["spine"]),open(OUT/"index.json","w",encoding="utf8"),separators=(",",":"),ensure_ascii=False)
