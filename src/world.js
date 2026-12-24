@@ -28,7 +28,9 @@ export async function loadWorld() {
   for (const b of blocks) { b.y0 -= meta.base; b.y1 -= meta.base; b.g -= meta.base; b.style = meta.styles[b.s]; }
   const buildings = realise(blocks);
   const sunDir = new THREE.Vector3(...meta.sun);
-  return { meta, beds, sites, buildings, things, names, tram, ground, surface, y, mask, tex: { a: texA, b: texB, c: texC }, sunDir, groundBuffer: gb };
+  /** Is this on the map at all, and the nearest place that is, 6 m from the edge? src/north.js widens both. */
+  const x1 = x0 + meta.w, z1 = z0 + meta.h, inside = (x, z) => x >= x0 && z >= z0 && x < x1 && z < z1, hold = (x, z) => [Math.min(Math.max(x, x0 + 6), x1 - 6), Math.min(Math.max(z, z0 + 6), z1 - 6)];
+  return { inside, hold, version: 0, meta, beds, sites, buildings, things, names, tram, ground, surface, y, mask, tex: { a: texA, b: texB, c: texC }, sunDir, groundBuffer: gb };
 }
 /** Makes a MeshStandardMaterial darker in narrow streets: less sky reaches the ground there. Call once on each opaque material that stands in the street. */
 export function cityLight(mat, W, { fade = 26 } = {}) {
@@ -53,4 +55,15 @@ export function cityLight(mat, W, { fade = 26 } = {}) {
         reflectedLight.indirectDiffuse *= sv; reflectedLight.indirectSpecular *= sv; }`);
   };
   const key = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (key ? key() : '') + 'city'; return mat;
+}
+
+/** Which way the paving runs: along the nearest street. One byte per 2 m, 0..255 for 0..180 degrees, spread outwards from the street lines. */
+export function laid(streets, x0, z0, w, h) {
+  const C = 2, nx = w / C, nz = h / C, out = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz); let q = [];
+  for (const l of streets) {
+    let c = 0, s = 0; for (let i = 2; i < l.length; i += 2) { const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], a = 2 * Math.atan2(dz, dx), L = Math.hypot(dx, dz); c += Math.cos(a) * L; s += Math.sin(a) * L; } const v = Math.round(((Math.atan2(s, c) / 2 + Math.PI) % Math.PI) / Math.PI * 255);
+    for (let i = 2; i < l.length; i += 2) { const n = Math.ceil(Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1])) || 1; for (let j = 0; j <= n; j++) { const a = (l[i - 2] + (l[i] - l[i - 2]) * j / n - x0) / C | 0, b = (l[i - 1] + (l[i + 1] - l[i - 1]) * j / n - z0) / C | 0; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const k = b * nx + a; if (!seen[k]) { seen[k] = 1; out[k] = v; q.push(k); } } }
+  }
+  while (q.length) { const n = []; for (const k of q) { const a = k % nx; for (const [o, ok] of [[1, a < nx - 1], [-1, a > 0], [nx, k < nx * (nz - 1)], [-nx, k >= nx]]) if (ok && !seen[k + o]) { seen[k + o] = 1; out[k + o] = out[k]; n.push(k + o); } } q = n; }
+  return out;
 }

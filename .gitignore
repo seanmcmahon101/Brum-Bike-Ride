@@ -11,3 +11,4 @@ dev/out/**/*.png
 dev/out/**/*.webp
 data/north/
 dev/out/map/
+public/north-fake/

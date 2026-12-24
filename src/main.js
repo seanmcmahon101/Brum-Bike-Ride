@@ -4,6 +4,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadWorld } from './world.js';
 import { daylight } from './daylight.js';
 import { horizon } from './horizon.js';
+import { readNorth, openNorth } from './north.js';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view'), cover = document.getElementById('cover');
 const say = t => { const p = cover?.querySelector('p'); if (p) p.textContent = t; };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -13,7 +14,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .06
 const loader = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 /** A picture from public/tex, repeating. colour = true for albedo pictures. */
 const load = async (f, colour = false) => { const t = await loader.loadAsync(import.meta.env.BASE_URL + 'tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), only = q.get('only')?.split(',');
+const parts = import.meta.glob('./{steps,buildings,landmarks,trees,verge,sites,street,lanes,traffic,people,bike,hud}.js'), kits = import.meta.glob('./north/{houses,big,yards,greens}.js'), only = q.get('only')?.split(',');
 const ctx = { THREE, renderer, scene, camera, load, q, phone, shadowFar: { value: new THREE.Vector2(70, 100) }, mods: {}, lite: q.has('lite'), player: { pos: new THREE.Vector3(), heading: 0, speed: 0, started: false }, errors: [] }; window.__ctx = ctx;
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 68; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 
@@ -26,11 +27,12 @@ async function start() {
   // Warm light reflected up from stone and brick reaches the underside of foliage, faces and cornices.
   scene.add(new THREE.HemisphereLight(0xdceaff, 0xffe3c6, .37));
   const sun = ctx.sun = new THREE.DirectionalLight(0xfff4e6, 4.65); sun.castShadow = true; sun.shadow.mapSize.setScalar(phone ? 2048 : 4096); const S = 100; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 460 }); sun.shadow.bias = -.00018; sun.shadow.normalBias = .03; sun.shadow.radius = 1.35; scene.add(sun, sun.target);
-  const render = daylight(ctx);
+  const render = daylight(ctx), north = await readNorth(ctx, W);
   const mods = { ground: () => import('./ground.js') }; for (const k in parts) mods[k.slice(2, -3)] = parts[k];
   for (const k in mods) if (k === 'ground' || !only || only.includes(k)) mods[k] = (p => () => p)(mods[k]());   // fetch all parts of the program at once
   const words = { ground: 'Laying the roads', steps: 'Sweeping the steps', buildings: 'Putting up the buildings', landmarks: 'Polishing the Town Hall', trees: 'Planting the trees', verge: 'Watering the verges', sites: 'Swinging the cranes', street: 'Setting out the bollards', lanes: 'Dressing the back streets', traffic: 'Waking the tram', people: 'Calling everyone in to town', bike: 'Pumping up the tyres', hud: 'Nearly there' };
   for (const k of ['ground', 'steps', 'buildings', 'landmarks', 'trees', 'verge', 'sites', 'street', 'lanes', 'traffic', 'people', 'bike', 'hud']) {
+    if (k === 'bike' && north) { say('Building Erdington'); await new Promise(r => setTimeout(r)); const t = performance.now(); try { await openNorth(ctx, north, kits); } catch (e) { ctx.errors.push('north: ' + (e.stack || e)); console.error('north', e); } console.log('north', Math.round(performance.now() - t) + ' ms'); }   // the modules before this one know only the centre; the bike rides everywhere
     if (!mods[k] || only && k !== 'ground' && !only.includes(k)) continue; say(words[k]); await new Promise(r => setTimeout(r));
     const t = performance.now(); try { const m = await (await mods[k]()).create(ctx); ctx.mods[k] = m; if (m.group) { if (k === 'ground') m.group.renderOrder = 1; /* paint the ground last: most of it is hidden */ scene.add(m.group); } console.log(k, Math.round(performance.now() - t) + ' ms'); } catch (e) { ctx.errors.push(k + ': ' + (e.stack || e)); console.error(k, e); }
   }
@@ -40,9 +42,9 @@ async function start() {
   let last = performance.now(), T = 0, slow = 0, frames = 0; const fixed = q.has('view');
   function frame(now) {
     const dt = Math.min((now - last) / 1000, .1); last = now; T += dt; ctx.time = T;
-    if (ctx.view) { const [x, z, h = 1.7, yaw = 0, pitch = 0] = ctx.view, a = yaw * Math.PI / 180, b = pitch * Math.PI / 180; camera.position.set(x, W.y(x, z) + h, z); camera.lookAt(x + Math.sin(a) * Math.cos(b), camera.position.y + Math.sin(b), z - Math.cos(a) * Math.cos(b)); ctx.player.pos.set(x, W.y(x, z), z); ctx.player.heading = a; }
-    H.update(); ctx.horizon = H;
-    for (const k in ctx.mods) if (!ctx.player.paused || k === 'hud') try { ctx.mods[k].update?.(dt, T); } catch (e) { if (ctx.errors.length < 20) { ctx.errors.push(k + ' update: ' + (e.stack || e)); console.error(k, e); } }
+    if (ctx.view) { const W = ctx.W, [x, z, h = 1.7, yaw = 0, pitch = 0] = ctx.view, a = yaw * Math.PI / 180, b = pitch * Math.PI / 180; camera.position.set(x, W.y(x, z) + h, z); camera.lookAt(x + Math.sin(a) * Math.cos(b), camera.position.y + Math.sin(b), z - Math.cos(a) * Math.cos(b)); ctx.player.pos.set(x, W.y(x, z), z); ctx.player.heading = a; }
+    H.update(); ctx.horizon = H; ctx.north?.update(dt, T);
+    for (const k in ctx.mods) if ((!ctx.player.paused || k === 'hud') && !ctx.north?.asleep(k)) try { ctx.mods[k].update?.(dt, T); } catch (e) { if (ctx.errors.length < 20) { ctx.errors.push(k + ' update: ' + (e.stack || e)); console.error(k, e); } }
     camera.getWorldDirection(v); v.y = 0; v.normalize().multiplyScalar(62).add(camera.position); const tx = 2 * S / sun.shadow.mapSize.x, a = Math.round(v.dot(right) / tx) * tx, b = Math.round(v.dot(upl) / tx) * tx, c = v.dot(W.sunDir); v.copy(right).multiplyScalar(a).addScaledVector(upl, b).addScaledVector(W.sunDir, c); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(W.sunDir, 260);
     // The shadows are drawn every second frame. Their map keeps its own place in the city, so what stands still never shows it.
     sun.shadow.autoUpdate = false; if (frames % 2 === 0 || frames < 12 || fixed && !q.has('half')) sun.shadow.needsUpdate = true;

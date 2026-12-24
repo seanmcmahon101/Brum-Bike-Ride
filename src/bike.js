@@ -431,14 +431,14 @@ function headKit() {
 
 // ---- how far is the nearest wall? A smooth distance field made from the 0.5 m surface mask, a tile at a time, so that the wheel slides along walls and not along little stairs.
 function walls(W) {
-  const N = 64, E = 8, S = N + 2 * E, tiles = new Map(), { x0, z0 } = W.meta, { w, h, d: M } = W.mask, A = new Float32Array(S * S), B = new Float32Array(S * S);
-  const bad = (i, j) => i < 0 || j < 0 || i >= w || j >= h || M[j * w + i] === 0 || M[j * w + i] === 5;
+  const N = 64, E = 8, S = N + 2 * E, tiles = new Map(), { x0, z0 } = W.meta, A = new Float32Array(S * S), B = new Float32Array(S * S);
+  let version = 0; const bad = (i, j) => { const x = x0 + (i + .5) / 2, z = z0 + (j + .5) / 2; if (!W.inside(x, z)) return true; const s = W.surface(x, z); return s === 0 || s === 5; };   // the same grid of half metres runs on through the north
   function spread(d) {                                                      // distance to the nearest zero, in cells, there and back over the tile
     for (let j = 1; j < S; j++) for (let i = 1, o = j * S + 1; i < S - 1; i++, o++) d[o] = min(d[o], d[o - 1] + 1, d[o - S] + 1, d[o - S - 1] + 1.4, d[o - S + 1] + 1.4);
     for (let j = S - 2; j >= 0; j--) for (let i = S - 2, o = j * S + i; i > 0; i--, o--) d[o] = min(d[o], d[o + 1] + 1, d[o + S] + 1, d[o + S + 1] + 1.4, d[o + S - 1] + 1.4);
   }
   function tile(a, b) {
-    const key = (a + 64) * 4096 + b + 64; let t = tiles.get(key); if (t) return t; if (tiles.size > 160) tiles.clear();
+    if (version !== W.version) { version = W.version; tiles.clear(); } const key = (a + 2048) * 4096 + b + 2048; let t = tiles.get(key); if (t) return t; if (tiles.size > 160) tiles.clear();
     for (let j = 0, o = 0; j < S; j++) for (let i = 0; i < S; i++, o++) { const k = bad(a * N + i - E, b * N + j - E); A[o] = k ? 0 : E; B[o] = k ? E : 0; } spread(A); spread(B);
     t = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = (j + E) * S + i + E; t[j * N + i] = (A[o] > 0 ? A[o] - .5 : .5 - B[o]) * .5; } tiles.set(key, t); return t;
   }
@@ -497,13 +497,14 @@ export async function create(ctx) {
   // three discs stand for the bike when it meets something: [metres forward of the rear wheel, radius]
   const DISCS = [[1.12, .25], [.70, .37], [0, .30]], RHO = .3;                       // RHO: how easily it swings round compared with being pushed (m2)
   const S = { x: 0, z: 0, h: 0, v: 0, st: 0, k: 0, bend: 0, y: 0, vy: 0, roll: 0, pitch: 0, crank: 0, push: 0, spin: 0, back: 0, stuck: 0, turn: 0, dist: 0, thud: 0, rub: 0, surf: 2, rail: false, sett: false }, P0 = { x: 0, z: 0, h: 0, y: 0, k: 0 }, home = { x: 0, z: 0, h: 0 }, input = controls.state;
-  const setts = (() => { const c = document.createElement('canvas'), i = W.tex.b.image; c.width = 720; c.height = 600; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 720, 600); const d = g.getImageData(0, 0, 720, 600).data, o = new Uint8Array(720 * 600); for (let k = 0; k < o.length; k++) o[k] = d[k * 4 + 2] > 120; return (x, z) => { const a = (x - W.meta.x0) / W.meta.w * 720 | 0, b = (z - W.meta.z0) / W.meta.h * 600 | 0; return o[b * 720 + a] === 1; }; })();
-  const cellOf = (x, z) => floor((x - W.meta.x0) * 3) * 8192 + floor((z - W.meta.z0) * 3), rails = new Set(); for (const l of W.things.rails) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = hypot(dx, dz) || 1; for (const o of [-.7175, .7175]) for (let t = 0; t < L; t += .15) rails.add(cellOf(l[i] + dx * t / L - dz / L * o, l[i + 1] + dz * t / L + dx / L * o)); }
+  const setts = (() => { const c = document.createElement('canvas'), i = W.tex.b.image; c.width = 720; c.height = 600; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 720, 600); const d = g.getImageData(0, 0, 720, 600).data, o = new Uint8Array(720 * 600); for (let k = 0; k < o.length; k++) o[k] = d[k * 4 + 2] > 120; return (x, z) => { const a = floor((x - W.meta.x0) / W.meta.w * 720), b = floor((z - W.meta.z0) / W.meta.h * 600); return a >= 0 && b >= 0 && a < 720 && b < 600 && o[b * 720 + a] === 1; }; })();
+  const cellOf = (x, z) => floor((x - W.meta.x0) * 3) * 65536 + floor((z - W.meta.z0) * 3), rails = new Set(); for (const l of W.things.rails) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = hypot(dx, dz) || 1; for (const o of [-.7175, .7175]) for (let t = 0; t < L; t += .15) rails.add(cellOf(l[i] + dx * t / L - dz / L * o, l[i + 1] + dz * t / L + dx / L * o)); }
   // slim street furniture that the mask leaves out; on a grid of 8 m squares
   const posts = new Map(), pk = (x, z) => floor(x / 8) * 4096 + floor(z / 8); for (const [n, r] of [['bollard', .1], ['lamp', .11], ['signal', .1]]) for (const p of W.things.points[n] || []) if (W.surface(p[0], p[1]) !== 0) { const k = pk(p[0], p[1]); posts.has(k) || posts.set(k, []); posts.get(k).push({ x: p[0], z: p[1], r }); }
   const near = []; let nearN = 0;
   function gather() {                                                                 // what could be hit in the next frame
     nearN = 0; const own = ctx.mods.street?.obstacles; for (const l of [ctx.mods.traffic?.obstacles, ctx.mods.people?.obstacles, own]) if (l) for (const o of l) { if (nearN < 60 && abs(o.x - S.x) < o.r + 4 && abs(o.z - S.z) < o.r + 4) near[nearN++] = o; }
+    if (ctx.north) nearN = ctx.north.hits(S.x, S.z, near, nearN);
     if (!own) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = posts.get(pk(S.x + a * 8, S.z + b * 8)); if (l) for (const o of l) if (nearN < 60 && abs(o.x - S.x) < 4 && abs(o.z - S.z) < 4) near[nearN++] = o; }
   }
   const still0 = calm ? 0 : 1, drag = v => .07 + .011 * v * v;
@@ -552,13 +553,14 @@ export async function create(ctx) {
   const clear = (x, z, h) => { for (const [o, r] of DISCS) if (free(x + sin(h) * o, z - cos(h) * o) < r + .06) return false; return true; };
   /** Puts you on the nearest free road or paving, facing about `heading`. */
   function goTo(x, z, heading = S.h) {
-    x = clamp(x, W.meta.x0 + 6, W.meta.x0 + W.meta.w - 6); z = clamp(z, W.meta.z0 + 6, W.meta.z0 + W.meta.h - 6); let best = null;
+    [x, z] = W.hold(x, z); if (ctx.north && !ctx.north.ready(x, z)) { S.v = 0; ctx.north.jump(x, z).then(ok => ok && goTo(x, z, heading)); return true; } let best = null;   // a place that has to be fetched first: the screen goes dark for a moment
     search: for (let r = 0; r < 220; r += r < 12 ? .5 : 2) for (let i = 0, n = max(1, Math.round(r * 5)); i < n; i++) { const a = i / n * 2 * PI, u = x + sin(a) * r, v = z - cos(a) * r, s = W.surface(u, v); if (s !== 1 && s !== 2) continue; for (const e of [0, .35, -.35, .8, -.8, 1.57, -1.57, PI]) if (clear(u, v, heading + e)) { best = [u, v, heading + e]; break search; } }
     if (!best) return false; [S.x, S.z, S.h] = best; Object.assign(S, { v: 0, st: 0, k: 0, bend: 0, vy: 0, roll: 0, stuck: 0, turn: 0, thud: 0, bad: 0, ya: undefined }); S.y = mix(height(S.x + sin(S.h) * REAR, S.z - cos(S.h) * REAR), height(S.x + sin(S.h) * FRONT, S.z - cos(S.h) * FRONT), .35); Object.assign(P0, { x: S.x, z: S.z, h: S.h, y: S.y, k: 0 }); cam.h = S.h; cam.fresh = true; controls.look.x = controls.look.y = 0; acc = 0; return true;
   }
   const streets = []; for (const l of Object.values(W.names.streets).flat()) for (let i = 0; i + 3 < l.length; i += 2) streets.push([l[i], l[i + 1], l[i + 2], l[i + 3]]);
   /** Key R: onto the nearest street, along it, the way you were going. */
   function back() {
+    if (ctx.north && !ctx.north.centre(S.x, S.z)) { const r = ctx.north.road(S.x, S.z, (x, z) => free(x, z) > .5); return r && r.d < 90 ? goTo(r.x, r.z, cos(r.h - S.h) < 0 ? r.h + PI : r.h) : goTo(S.x, S.z, S.h); }
     let bd = 1e9, bx = S.x, bz = S.z, bh = S.h; for (const [a, b, c, d] of streets) { const dx = c - a, dz = d - b, t = clamp(((S.x - a) * dx + (S.z - b) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = a + dx * t, pz = b + dz * t, e = hypot(px - S.x, pz - S.z); if (e < bd && free(px, pz) > .5) { bd = e; bx = px; bz = pz; bh = atan2(dx, -dz); if (cos(bh - S.h) < 0) bh += PI; } }
     bd < 60 ? goTo(bx, bz, bh) : goTo(S.x, S.z, S.h);
   }
@@ -637,7 +639,7 @@ export async function create(ctx) {
   }
 
   function update(dt, t) {
-    controls.update(dt, S.v); if (watching && !shown) return; gather();
+    controls.update(dt, S.v); if (watching && !shown) return; if (ctx.north?.busy) dt = 0; gather();
     if (player.started && swoop < 1) { if (!wait) { overview(t); from.copy(camera.position); fromQ.copy(camera.quaternion); wait = 1; sound.wake(); } swoop = min(1, swoop + dt / 3.4 * (input.pedal > 0 ? 2 : 1)); }
     acc += dt; let n = 0; const H = 1 / 120; while (acc >= H && n++ < 14) { step(H); acc -= H; } if (n > 13) acc = 0; pose(dt, t, clamp(acc / H, 0, 1)); trip += abs(S.v) * dt; drawDial(abs(S.v));
     if (!watching) {
