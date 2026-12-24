@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KERB } from './world.js';
 import { grounds } from './north/ground.js';
 import { country, readLand } from './north/land.js';
-const T = 240, X0 = -720, Z0 = -600, KEEP = 750, DROP = 950, FLIGHT = 4, BUDGET = 2.4, NAMES = ['decks', 'houses', 'big', 'yards', 'greens'];
+const T = 240, X0 = -720, Z0 = -600, KEEP = 750, DROP = 950, FLIGHT = 4, BUDGET = 2.4, NAMES = ['decks', 'houses', 'big', 'sights', 'yards', 'greens'];
 // How far outside the centre (metres) each of its parts goes to sleep: neither drawn nor updated.
 const SLEEP = { people: 260, street: 320, lanes: 320, verge: 320, steps: 320, traffic: 420, sites: 620, trees: 620, landmarks: 640, buildings: 640, ground: 640 };
 const unzip = r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -60,7 +60,8 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
     // first the ground, then the land round it bends to its edge, then what stands on it; at last the far houses go
     t.jobs = [...floor.steps(t), () => land.cover(t.i, t.j, true)]; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !isCentre(t.i + a, t.j + b) && !slot(t.i + a, t.j + b)?.H) t.jobs.push(() => land.reshape(t.i + a, t.j + b));
     if (kits.houses?.k.wall) { const by = new Map(d.items.houses.map(o => [o.s, o])); for (const o of d.items.big) if (o.k === 'wing' && by.has(o.hs)) o.wall = kits.houses.k.wall(by.get(o.hs)); }   // an extension has the brick of its house
-    for (const n of NAMES) if (kits[n] && d.items[n].length) t.jobs.push(give(t, n, d.items[n])); t.jobs.push(() => { land.clear(t.i, t.j, true); d.items = null; t.state = 3; });
+    if (kits.sights) { const mine = d.items.sights = [], { claims } = kits.sights.k; d.items.big = d.items.big.filter(o => !claims(o) || (mine.push(o), false)); }   // real buildings made by hand take the place of the generic ones
+    for (const n of NAMES) if (kits[n] && d.items[n]?.length) t.jobs.push(give(t, n, d.items[n])); t.jobs.push(() => { land.clear(t.i, t.j, true); d.items = null; t.state = 3; });
   }
   /** What a kit says must not be ridden through: rounds [x, z, r] go on a grid of 8 m squares, walls and fences [x1, z1, x2, z2] become blocked half metres in the plan, so that the wheel slides along them as it does along houses. */
   function harden(t, list) {
@@ -105,7 +106,7 @@ export async function openNorth(ctx, { base, index, L }, kitFiles) {
     /** The nearest road: { x, z, h (heading along it), d, name, district, c (class), w }. ok(x, z) may refuse a place. */
     road(x, z, ok, named) { let best = null, bd = 1e9; around(x, z, t => { const r = t.roads; if (r) for (let k = 0; k < r.length; k += 7) { if (named && !named(r[k + 4])) continue; const dx = r[k + 2] - r[k], dz = r[k + 3] - r[k + 1], u = Math.min(1, Math.max(0, ((x - r[k]) * dx + (z - r[k + 1]) * dz) / (dx * dx + dz * dz || 1))), px = r[k] + dx * u, pz = r[k + 1] + dz * u, d = Math.hypot(px - x, pz - z); if (d < bd && (!ok || ok(px, pz))) { bd = d; const s = index.streets[r[k + 4]] ?? []; best = { x: px, z: pz, h: Math.atan2(dx, -dz), d, name: s[0], district: s[1], c: r[k + 5], w: r[k + 6] }; } } return true; }); return best; },
     /** Trees, posts and parked cars round a place, for the bike: writes { x, z, r } into list from place n on. */
-    hits(x, z, list, n) { for (let b = -8; b <= 8; b += 8) for (let a = -8; a <= 8; a += 8) { const t = at(x + a, z + b), l = t?.solid?.[((x + a - t.x) / 8 | 0) + 30 * ((z + b - t.z) / 8 | 0)]; if (l) for (const o of l) if (n < 60 && Math.abs(o.x - x) < o.r + 6 && Math.abs(o.z - z) < o.r + 6) list[n++] = o; } for (const o of kits.life?.k.obstacles ?? []) if (n < 60 && Math.abs(o.x - x) < o.r + 6 && Math.abs(o.z - z) < o.r + 6) list[n++] = o; return n; },
+    hits(x, z, list, n) { for (let b = -8; b <= 8; b += 8) for (let a = -8; a <= 8; a += 8) { const t = at(x + a, z + b), l = t?.solid?.[((x + a - t.x) / 8 | 0) + 30 * ((z + b - t.z) / 8 | 0)]; if (l) for (const o of l) if (n < 60 && Math.abs(o.x - x) < o.r + 6 && Math.abs(o.z - z) < o.r + 6) list[n++] = o; } for (const o of kits.sights?.k.rounds ?? []) if (n < 60 && Math.abs(o.x - x) < o.r + 6 && Math.abs(o.z - z) < o.r + 6) list[n++] = o; for (const o of kits.life?.k.obstacles ?? []) if (n < 60 && Math.abs(o.x - x) < o.r + 6 && Math.abs(o.z - z) < o.r + 6) list[n++] = o; return n; },
     update(dt, t) {
       if (landed && --landed.n < 0) landed = null; const c = jump ?? landed ?? camera.position; if (!Number.isFinite(c.x + c.z)) return; const far = Math.hypot(c.x - was.x, c.z - was.z); focus.set(c.x, 0, c.z); was.copy(focus); if (far > 300) hurry = 600;   // the still camera of the tests jumps without a word
       if (far > 5 || ticks++ % 10 === 0) { choose(); rest(); }

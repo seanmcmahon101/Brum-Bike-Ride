@@ -7,19 +7,21 @@ import { plan, halves, neighbours, pieces, lineStyle, solids as hard, setLand, h
 import { stuff, Pages, buildPlot, buildLine } from './yards-mesh.js';
 import { Pool, M, padFor, signFor } from './yards-props.js';
 import { Cars } from './yards-cars.js';
+import { survey, firm, settle } from './yards-survey.js';
 const { PI, sin, cos, floor, round, min, max, abs, hypot, ceil, asin } = Math;
 const FAR = 262, GONE = 300, MID = 80, NEAR = 44, TUFT = 18, PLATES = 64, WIRES = 8, BENDS = 9;
 export const solids = items => hard(items);
 
 // ---- what each thing along the road becomes. A street was lit by one contract, so its lamps are alike, but for those that were knocked down since
-const LAMPS = ['lampA', 'lampB', 'lampC', 'lampD', 'lampE'], cell = (it, n, k = 0) => hash(floor(it.x / n), floor(it.z / n), k), any = (s, l) => l[s % l.length];
+const LAMPS = ['lampA', 'lampB', 'lampC'], cell = (it, n, k = 0) => hash(floor(it.x / n), floor(it.z / n), k), any = (s, l) => l[s % l.length];
 const GREENS = [0x2f4a3a, 0x3f5a48, 0x4a5250, 0x26352d, 0x6a7068, 0x5b6a4a, 0x7b8084], WOODS = [0x9a7a55, 0x7a5a3c, 0x8a8478, 0x5a4a38, 0x3f5a48];
 function thing(it) {
   const s = hash(it.s | 0, round(it.x * 2), round(it.z * 2));
   switch (it.kind) {
-    case 'lamp': return [s % 100 < 12 ? any(s >>> 8, LAMPS) : any(cell(it, 260, 5), LAMPS), 0xffffff];
+    case 'lamp': return [it.old ? 'lampD' : it.road >= 3 ? cell(it, 900, 5) % 3 ? 'lampF' : 'lampE' : it.road ? s % 100 < 12 ? any(s >>> 8, LAMPS) : any(cell(it, 260, 5), LAMPS) : any(cell(it, 260, 5), [...LAMPS, 'lampD', 'lampE']), 0xffffff];
+    case 'prop': return [it.n, it.tint];
     case 'stop': return ['stop', 0xffffff]; case 'shelter': return ['shelter', any(s, GREENS)]; case 'post': return ['post', 0xffffff]; case 'phone': return [s % 3 ? 'k6' : 'kiosk', 0xffffff]; case 'bin': return ['bin', any(s, [0x16181a, 0x23402f, 0x3a3f43])]; case 'bench': return ['bench', any(s, WOODS)]; case 'cabinet': return ['cabinet', any(s, GREENS)];
-    case 'signal': return ['signal', [((floor(it.x / 30) * 7.3 + floor(it.z / 30) * 11.9) % 36 + 36) % 36]];   // one junction, one clock
+    case 'signal': return ['signal', [it.clock ?? ((floor(it.x / 30) * 7.3 + floor(it.z / 30) * 11.9) % 36 + 36) % 36]];   // one junction, one clock
     case 'sign': return [signFor(it.text, s), 0xffffff]; case 'pole': return ['tpole', 0xffffff]; case 'bollard': return [any(cell(it, 60, 3), ['bollard', 'peg', 'bell']), 0xffffff]; case 'grit': return ['grit', 0xffffff]; case 'camera': return [s % 2 ? 'camera' : 'cctv', 0xffffff];
   } return null;
 }
@@ -70,6 +72,8 @@ export async function create(ctx) {
 
   // ---- placing
   const upright = (x, y, z, yaw, s) => { const c = cos(yaw), n = sin(yaw), a = s.length ? s[0] : s, b = s.length ? s[1] : s, d = s.length ? s[2] : s; E[0] = c * a; E[1] = 0; E[2] = -n * a; E[3] = 0; E[4] = b; E[5] = 0; E[6] = n * d; E[7] = 0; E[8] = c * d; E[9] = x; E[10] = y; E[11] = z; return E; };
+  /** flat on the ground, however it slopes */
+  const lying = it => { const e = upright(it.x, it.y + .022, it.z, it.yaw, it.sc ?? 1), g = land(it.x, it.z); e[1] = (land(it.x + e[0], it.z + e[2]) - land(it.x - e[0], it.z - e[2])) / 2; e[7] = (land(it.x + e[6], it.z + e[8]) - land(it.x - e[6], it.z - e[8])) / 2; void g; return e; };
   const prop = (r, [name, u, v, yaw, scale, tint, lift], list) => { const { q, L, c, s } = r.o, h = pool.add(name, upright(q.x + u * c - v * s, q.y + L.top(u, v) + lift, q.z - u * s - v * c, q.yaw + yaw, scale), tint, name[0] === 'w' ? q.s % 16 : 0); if (h !== -1) list.push(h); };
   /** a piece between two points, `long` metres in the model, up along (lx, h, lz) */
   const between = (name, A, b, long, high, lx, lz, deep, tint, list) => { const x0 = b[1], z0 = b[3], dx = b[4] - x0, dy = b[5] - b[2], dz = b[6] - z0, l = hypot(dx, dz) || 1; E[0] = dx / long; E[1] = dy / long; E[2] = dz / long; E[3] = lx; E[4] = high; E[5] = lz; E[6] = -dz / l * deep; E[7] = 0; E[8] = dx / l * deep; E[9] = A[0] + x0; E[10] = A[1] + b[2]; E[11] = A[2] + z0; const h = pool.add(name, E, tint, 0); if (h !== -1) list.push(h); };
@@ -81,10 +85,10 @@ export async function create(ctx) {
     r.state = 1; const it = r.it;
     if (r.kind === 0) { const o = r.o = plan(it, r.right), { L, c, s, f, q } = o; r.pages = buildPlot(pages, o); r.near = o.bays; r.A = [q.x, q.y, q.z]; for (const p of o.far) prop(r, p, r.far); for (const [u, v, yaw, ...car] of o.cars) onGround(r, q.x + u * c - v * s, q.y + .045, q.z - u * s - v * c, q.yaw + yaw, car, (x, z) => { const X = x - q.x, Z = z - q.z; return L.top(X * c - Z * s, -X * s - Z * c); }); void f; }
     else if (r.kind === 1) { const [ids, near, y] = buildLine(pages, r.p, r.style, (x, z) => land(x, z) + r.up); r.pages = ids; r.near = near; r.A = [r.p[0], y, r.p[1]]; }
-    else if (r.kind === 2) { const t = thing(it); if (t) { const h = pool.add(t[0], upright(it.x, it.y, it.z, it.yaw || 0, 1), t[1], it.s % 16); if (h !== -1) r.far.push(h); if (it.kind === 'lamp' && hash(it.s | 0, round(it.x), 77) % 100 < 4) { const l = pool.add('lost', upright(it.x, it.y, it.z, it.yaw || 0, 1), 0xffffff); if (l !== -1) r.far.push(l); } if (it.kind === 'lamp' && it.s % 9 === 0) { const l = pool.add('onlamp' + (it.s >> 4) % 7, upright(it.x, it.y, it.z, (it.yaw || 0) + (it.s & 8 ? PI / 2 : -PI / 2), 1), 0xffffff); if (l !== -1) r.far.push(l); } } if (it.kind === 'pole') r.wire = wire(it); }
+    else if (r.kind === 2) { const t = thing(it); if (t) { const h = pool.add(t[0], it.flat ? lying(it) : upright(it.x, it.y, it.z, it.yaw || 0, it.sc ?? 1), t[1], it.s % 16); if (h !== -1) r.far.push(h); if (it.kind === 'lamp' && hash(it.s | 0, round(it.x), 77) % 100 < 4) { const l = pool.add('lost', upright(it.x, it.y, it.z, it.yaw || 0, 1), 0xffffff); if (l !== -1) r.far.push(l); } if (it.kind === 'lamp' && it.s % 9 === 0) { const l = pool.add('onlamp' + (it.s >> 4) % 7, upright(it.x, it.y, it.z, (it.yaw || 0) + (it.s & 8 ? PI / 2 : -PI / 2), 1), 0xffffff); if (l !== -1) r.far.push(l); } } if (it.kind === 'pole') r.wire = wire(it); }
     else if (r.kind === 3) onGround(r, it.x, it.y, it.z, it.yaw || 0, kerbCar(it));
   }
-  function wire(it) { const l = []; for (const p of recs) { if (p.kind !== 0 || p.it.age === 'new' || abs(p.x - it.x) > 34 || abs(p.z - it.z) > 34) continue; const q = p.it, R = rnd(q.s + 5), c = cos(q.yaw), s = sin(q.yaw), u = (R() - .5) * q.w * .5, v = q.f + .02, x = q.x + u * c - v * s, z = q.z - u * s - v * c, d = hypot(x - it.x, z - it.z); if (d > 5 && d < 30) l.push([d, x, land(x, z) + (/bung/.test(q.k) ? 2.5 : 4.9 + R() * .4), z]); } l.sort((a, b) => a[0] - b[0]); return wires.add(it.x, it.y + 8.08, it.z, l.slice(0, WIRES).map(e => e.slice(1))); }
+  function wire(it) { const l = []; if (it.next) l.push([-1, it.next[0], it.next[1] + 8.08, it.next[2]]); for (const p of recs) { if (p.kind !== 0 || p.it.age === 'new' || abs(p.x - it.x) > 34 || abs(p.z - it.z) > 34) continue; const q = p.it, R = rnd(q.s + 5), c = cos(q.yaw), s = sin(q.yaw), u = (R() - .5) * q.w * .5, v = q.f + .02, x = q.x + u * c - v * s, z = q.z - u * s - v * c, d = hypot(x - it.x, z - it.z); if (d > 5 && d < 30) l.push([d, x, land(x, z) + (/bung/.test(q.k) ? 2.5 : 4.9 + R() * .4), z]); } l.sort((a, b) => a[0] - b[0]); return wires.add(it.x, it.y + 8.08, it.z, l.slice(0, WIRES).map(e => e.slice(1))); }
   const clear = l => { for (const h of l) pool.drop(h); l.length = 0; };
   function raze(r) { clear(r.far); clear(r.mid); clear(r.close); clear(r.turf); for (const i of r.cars) cars.drop(i); r.cars.length = 0; if (r.pages) pages.drop(r.pages); r.pages = r.o = r.near = null; if (r.wire >= 0) wires.drop(r.wire); r.wire = -1; if (r.plate >= 0) plates.hide(r.plate); r.plate = -1; r.state = 0; r.tier = 0; }
   const isMid = p => M[p[0]].cut >= 55;
@@ -96,25 +100,35 @@ export async function create(ctx) {
   }
   function turf(r) { const { q, L, c, s, lawns } = r.o; for (const [u0, u1, v0, v1, tall, tint] of lawns) { if ((u1 - u0) * (v1 - v0) > 400) continue; const n = max(1, round(u1 - u0)), m = max(1, round(v1 - v0)), du = (u1 - u0) / n, dv = (v1 - v0) / m; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = u0 + i * du, b = v0 + (j + 1) * dv, y = L.top(a, b), h = hash(q.s + i, j); E[0] = c * du; E[1] = L.top(a + du, b) - y; E[2] = -s * du; E[3] = 0; E[4] = tall * (.8 + (h >>> 8) % 40 / 100); E[5] = 0; E[6] = s * dv; E[7] = L.top(a, b - dv) - y; E[8] = c * dv; E[9] = q.x + a * c - b * s; E[10] = q.y + y + .068; E[11] = q.z - a * s - b * c; const k = pool.add('tuft' + (h % 5 === 0 ? 2 : h & 1), E, tint, 0); if (k !== -1) r.turf.push(k); } } }
 
-  const rec = (kind, it, x, z, more) => ({ kind, it, x, z, state: 0, tier: 0, queued: false, dead: false, far: [], mid: [], close: [], turf: [], cars: [], near: null, pages: null, o: null, A: null, wire: -1, plate: -1, right: true, p: null, style: null, up: 0, big: 0, ...more });
+  const rec = (kind, it, x, z, more) => ({ kind, it, x, z, state: 0, tier: 0, queued: false, dead: false, far: [], mid: [], close: [], turf: [], cars: [], near: null, pages: null, o: null, A: null, wire: -1, plate: -1, right: true, p: null, style: null, up: 0, big: 0, reach: FAR, ...more });
+  // ---- what the data does not know (yards-survey.js). A tile's items come in several helpings: the survey takes a step with each, and the last helping brings what it found
+  const planted = new Map(), jobs = new WeakMap(), last = { items: null, solid: [] }, tally = { ms: 0, worst: 0, n: 0, kinds: {} };
+  // It must begin with the first helping: by then the houses have shut their ground, and the fences not yet, so that a tile that comes back is the same. If it needs longer than the tile has items, it asks for blanks
+  const job = t => { let j = jobs.get(t.data); if (!j) { settle(t, land); jobs.set(t.data, j = { g: survey(t, { land, streets, spine: ctx.north.spine ?? [] }), out: null, given: false }); } return j; }, step = j => { if (j.out) return; const r = j.g.next(); if (r.done) j.out = r.value; };
+  function extras(items) {
+    last.items = items; last.solid = []; const none = { more: [], trees: -1 }, all = ctx.north?.tileAt ? [{ t: ctx.north.tileAt(items[0]?.x, items[0]?.z) }] : ctx.north?.kits?.life?.k.net?.tiles?.values(); if (!all) return none; let t = null; for (const m of all) if (m.t?.data?.items?.yards?.includes(items[0])) { t = m.t; break; } if (!t || !t.mask || !t.roads) return none;
+    const j = job(t); if (j.given) return none; const end = items.at(-1) === t.data.items.yards.at(-1), t0 = performance.now(); do step(j); while (!j.out && performance.now() - t0 < 1.2); const d = performance.now() - t0; tally.ms += d; tally.worst = max(tally.worst, d); if (!j.out && end) { const blank = { kind: 'wait', x: t.x + 120, z: t.z + 120 }; for (let i = 0; i < 30; i++) t.data.items.yards.push(blank); } if (!j.out || !end) return none;
+    j.given = true; const out = j.out; j.out = j.g = null; const { yards, trees } = out; tally.n++; for (const o of yards) { const k = o.n ?? o.kind; tally.kinds[k] = (tally.kinds[k] ?? 0) + 1; } tally.kinds.tree = (tally.kinds.tree ?? 0) + trees.length; last.solid = firm(yards, trees); const g = ctx.north.kits.greens?.k; last.solid.push(...hard(yards.filter(o => o.kind !== 'prop'))); let id = -1; if (g && trees.length) { id = g.add(trees); if (g.solids) last.solid.push(...g.solids(trees)); } return { more: yards, trees: id };
+  }
   const kit = {
-    group, solids: hard,
-    add(items) {
-      const id = next++, mine = [], plots = []; for (const it of items) if (it.kind === 'plot') { const h = halves(it); for (const q of h) plots.push(q); }
+    group, solids: items => { const l = hard(items); if (last.items === items) for (const o of last.solid) l.push(o); return l; },
+    add(given) {
+      const id = next++, mine = [], plots = [], { more, trees } = extras(given), items = [...given, ...more].filter(o => o.kind !== 'wait'); if (trees !== -1) planted.set(id, trees); for (const it of items) if (it.kind === 'plot') { const h = halves(it); for (const q of h) plots.push(q); }
       const nb = neighbours(plots); plots.forEach((q, i) => mine.push(rec(0, q, q.x - sin(q.yaw) * q.f / 2, q.z - cos(q.yaw) * q.f / 2, { right: !nb[i], big: max(0, hypot(q.w, q.f) / 2 - 4) })));
-      for (const it of items) if (it.kind === 'line') { const style = lineStyle(it), up = it.y === undefined ? 0 : it.y - land(it.x ?? it.p[0], it.z ?? it.p[1]); for (const p of pieces(it)) { const k = (p.length >> 2) * 2; mine.push(rec(1, it, p[k], p[k + 1], { p, style, up })); } } else if (it.kind === 'car') mine.push(rec(3, it, it.x, it.z)); else if (it.kind === 'plate') mine.push(rec(4, it, it.x, it.z)); else if (it.kind === 'sign' && !it.text) { const n = streets[it.s === 65535 ? 1 : it.s]; if (n) mine.push(rec(4, { ...it, text: n[0] + '|' + (POST[n[1]] ?? '') }, it.x, it.z)); } else if (it.kind !== 'plot') mine.push(rec(2, it, it.x, it.z));
+      for (const it of items) if (it.kind === 'line') { const style = lineStyle(it), up = it.y === undefined ? 0 : it.y - land(it.x ?? it.p[0], it.z ?? it.p[1]); for (const p of pieces(it)) { const k = (p.length >> 2) * 2; mine.push(rec(1, it, p[k], p[k + 1], { p, style, up })); } } else if (it.kind === 'car') mine.push(rec(3, it, it.x, it.z)); else if (it.kind === 'plate') mine.push(rec(4, it, it.x, it.z)); else if (it.kind === 'sign' && !it.text) { const n = streets[it.s === 65535 ? 1 : it.s]; if (n) mine.push(rec(4, { ...it, text: n[0] + '|' + (POST[n[1]] ?? '') }, it.x, it.z)); } else if (it.kind !== 'plot') mine.push(rec(2, it, it.x, it.z, { reach: it.reach || FAR }));
       for (const r of mine) recs.push(r); sets.set(id, mine); if (tick < 60 && hurry < 2) hurry = 2; return id;
     },
-    remove(id) { const l = sets.get(id); if (!l) return; for (const r of l) { r.dead = true; if (r.state) raze(r); } sets.delete(id); let k = 0; for (let i = 0; i < recs.length; i++) if (!recs[i].dead) recs[k++] = recs[i]; recs.length = k; },
+    remove(id) { const l = sets.get(id); if (!l) return; if (planted.has(id)) { ctx.north?.kits.greens?.k.remove(planted.get(id)); planted.delete(id); } for (const r of l) { r.dead = true; if (r.state) raze(r); } sets.delete(id); let k = 0; for (let i = 0; i < recs.length; i++) if (!recs[i].dead) recs[k++] = recs[i]; recs.length = k; },
     setOrigin(x, z) { group.position.set(x, 0, z); group.updateMatrixWorld(true); pages.origin(x, z); pool.origin(x, z); cars.origin(x, z); plates.origin(x, z); wires.origin(x, z); },
     update(dt, t) {
       uTime.value = t % 3600; const e = ctx.camera.position, x = e.x, z = e.z, jump = hypot(x - lastX, z - lastZ) > 25, t0 = performance.now(); lastX = x; lastZ = z; if (jump) hurry = 8;
-      const step = hurry ? 1 : 16; for (let i = hurry ? 0 : tick % step; i < recs.length; i += step) { const r = recs[i], d = hypot(r.x - x, r.z - z) - r.big; if (r.kind === 4) { if (d < 70 && r.plate < 0) { r.plate = plates.show(r.it); r.state = 1; } else if (d > 90 && r.plate >= 0) { plates.hide(r.plate); r.plate = -1; r.state = 0; } continue; } if (r.state) { if (d > (r.kind === 1 ? 215 : GONE)) raze(r); else if (!hurry || d < MID + 10) tiers(r, d); } else if (d < (r.kind === 1 ? 180 : FAR) && !r.queued) { r.queued = true; queue[d < 70 ? 0 : d < 140 ? 1 : 2].push(r); } }
+      const step = hurry ? 1 : 16; for (let i = hurry ? 0 : tick % step; i < recs.length; i += step) { const r = recs[i], d = hypot(r.x - x, r.z - z) - r.big; if (r.kind === 4) { if (d < 70 && r.plate < 0) { r.plate = plates.show(r.it); r.state = 1; } else if (d > 90 && r.plate >= 0) { plates.hide(r.plate); r.plate = -1; r.state = 0; } continue; } if (r.state) { if (d > (r.kind === 1 ? 215 : r.reach + 38)) raze(r); else if (!hurry || d < MID + 10) tiers(r, d); } else if (d < (r.kind === 1 ? 180 : r.reach) && !r.queued) { r.queued = true; queue[d < 70 ? 0 : d < 140 ? 1 : 2].push(r); } }
       const slice = hurry ? 9 : queue[0].length ? 2 : .7; for (const l of queue) while (l.length) { const r = l.pop(); r.queued = false; if (r.dead || r.state) continue; const d = hypot(r.x - x, r.z - z) - r.big; if (d > GONE) continue; build(r); if (r.kind < 2) tiers(r, d); if (performance.now() - t0 > slice) { if (hurry) hurry++; break; } }
       pool.update(!!hurry); cars.update(!!hurry); if (hurry) hurry--; tick++;
     },
     look(it) { if (it.kind === 'plot') return halves(it).map(q => plan(q, false).sig).join(' & '); if (it.kind === 'car') return 'car|' + kerbCar(it).join('|'); if (it.kind === 'line') { const b = lineStyle(it); return ['line', b.look, b.h.toFixed(2), b.tint.toString(16), ...b.brick, ...b.cope, b.top, b.pier, b.seed].join('|'); } if (it.kind === 'plate' || it.kind === 'sign' && !it.text) return 'plate|' + (it.text ?? it.s); const t = thing(it); return t ? it.kind + '|' + t.join('|') + '|' + it.s % 16 : it.kind; },
     /** for tests */
+    survey: () => ({ ms: tally.ms, worst: tally.worst, tiles: tally.n, kinds: tally.kinds }),
     stats: () => ({ recs: recs.length, built: recs.filter(r => r.state).length, waiting: queue.map(l => l.length), pages: pages.made - pages.free.length + '/' + pages.cap, pool: pool.half.map(h => h.top - h.free.length + '/' + h.N), cars: cars.top - cars.free.length, wires: wires.cap - wires.free.length, plates: PLATES - plates.free.length }),
   };
   bench = { ctx, group }; return kit;

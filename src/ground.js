@@ -1,5 +1,5 @@
 // Roads, kerbs, paving, grass, paint and rails.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { once } from './slim.js';
 import { skyline } from './skyline.js';
 import { KERB, cityLight, laid } from './world.js';
 import { kerbChains, smoothEdge, kerbMeshes } from './kerbs.js';
@@ -232,7 +232,7 @@ export async function create(ctx) {
   // All ground scans live in two array textures: a shader may only read sixteen pictures.
   const size = ctx.phone ? 512 : 1024, stack = async (ext, colour) => {
     const pics = await Promise.all(names.map(async f => createImageBitmap(await (await fetch(import.meta.env.BASE_URL + 'tex/' + f + ext)).blob(), { colorSpaceConversion: 'none' }))), c = new OffscreenCanvas(size, size * names.length), g = c.getContext('2d', { willReadFrequently: true }); pics.forEach((q, i) => { g.drawImage(q, 0, i * size, size, size); q.close(); });
-    const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, size, size * names.length).data.buffer), size, size, names.length); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+    const t = once(new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, size, size * names.length).data.buffer), size, size, names.length)); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
   };
   [maps.cA, maps.nA, maps.c2] = await Promise.all([stack('.c.webp', true), stack('.n.webp', false), load('concrete_wall_008.c.webp', true)]);
   const all = { uFar: ctx.shadowFar, uT: { value: 0 }, cA: { value: maps.cA }, nA: { value: maps.nA } }, lay = laid(Object.values(W.names.streets).flat(), meta.x0, meta.z0, meta.w, meta.h), tDir = new THREE.DataTexture(lay, meta.w / 2, meta.h / 2, THREE.RedFormat); tDir.unpackAlignment = 1; tDir.needsUpdate = true;

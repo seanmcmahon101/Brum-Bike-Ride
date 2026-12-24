@@ -17,7 +17,7 @@ class Quads {
   room() { if (this.n + 4 > this.cap) this.grow(this.cap * 2); }
   geometry() {
     const g = new THREE.BufferGeometry(), n = this.n, ix = new Uint32Array(n / 4 * 6); this.spec.forEach(([name, , s, norm], i) => g.setAttribute(name, new THREE.BufferAttribute(this.a[i].slice(0, n * s), s, !!norm)));
-    for (let q = 0, j = 0; q < n; q += 4) { ix[j++] = q; ix[j++] = q + 1; ix[j++] = q + 2; ix[j++] = q; ix[j++] = q + 2; ix[j++] = q + 3; } g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
+    for (let q = 0, j = 0; q < n; q += 4) { ix[j++] = q; ix[j++] = q + 1; ix[j++] = q + 2; ix[j++] = q; ix[j++] = q + 2; ix[j++] = q + 3; } g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); this.a = null; return g;
   }
 }
 const WALL = [['position', Float32Array, 3], ['normal', Int8Array, 4, 1], ['aW', Float32Array, 4], ['aX', Float32Array, 4], ['aY', Float32Array, 4]];
@@ -134,12 +134,12 @@ export async function create(ctx) {
   const tile = (x, z) => { const k = ((x - x0) / TILE | 0) + ((z - z0) / TILE | 0) * 64; let t = tiles.get(k); if (!t) tiles.set(k, t = { wall: new Quads(WALL), trim: new Trim() }); return t; };
 
   // height of the highest roof over every half metre: tells party walls from street walls, and how far away the other side of the street is
-  const gw = ww * 2, gh = hh * 2, top = new Float32Array(gw * gh).fill(-99);
+  const gw = ww * 2, gh = hh * 2; let top = new Float32Array(gw * gh).fill(-99), unit = 1;
   for (const b of B) {
     const P = b.p, E = []; let o = 0, zl = 1e9, zh = -1e9; for (const n of b.n) { for (let j = 0; j < n; j++) { const a = (o + j) * 2, c = (o + (j + 1) % n) * 2, az = (P[a + 1] - z0) * 2; E.push([(P[a] - x0) * 2, az, (P[c] - x0) * 2, (P[c + 1] - z0) * 2]); zl = Math.min(zl, az); zh = Math.max(zh, az); } o += n; }
     const X = []; for (let r = Math.max(0, zl | 0); r <= Math.min(gh - 1, zh | 0); r++) { X.length = 0; const y = r + .5; for (const [ax, az, bx, bz] of E) if (az > y !== bz > y) X.push(ax + (y - az) / (bz - az) * (bx - ax)); X.sort((a, c) => a - c); for (let q = 0; q + 1 < X.length; q += 2) top.fill(b.y1, r * gw + clamp(Math.round(X[q]), 0, gw), r * gw + clamp(Math.round(X[q + 1]), 0, gw)); }
   }
-  const over = (x, z) => { const i = (x - x0) * 2 | 0, j = (z - z0) * 2 | 0; return i < 0 || j < 0 || i >= gw || j >= gh ? -99 : top[j * gw + i]; };
+  const over = (x, z) => { const i = (x - x0) * 2 | 0, j = (z - z0) * 2 | 0; return i < 0 || j < 0 || i >= gw || j >= gh ? -99 : top[j * gw + i] * unit; };
   const pave = (x, z) => W.surface(x, z) ? W.y(x, z) : W.ground(x, z) + .11;
   mark('heights');
 
@@ -405,7 +405,8 @@ export async function create(ctx) {
   // First only the depth of all walls, which costs next to nothing: nothing that stands behind a building is painted after that.
   const veil = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   for (const { wall: a, trim: c } of tiles.values()) for (const [q, m, k] of [[a, wm, 'walls'], [c, tm, 'trim']]) { if (!q.n) continue; const o = new THREE.Mesh(q.geometry(), m); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; group.add(o); stats[k] += q.n / 2;
-    if (k === 'walls') { const z = new THREE.Mesh(o.geometry, veil); z.renderOrder = -10; z.matrixAutoUpdate = false; group.add(z); } }
+    if (k === 'walls') { const z = new THREE.Mesh(o.geometry, veil); z.renderOrder = -10; z.matrixAutoUpdate = false; z.userData.reach = 160; group.add(z); } }
+  top = Int16Array.from(top, v => Math.round(v * 100)); unit = .01;   // the others only ask now and then: centimetres in half the room
   mark('meshes'); stats.marks = marks;
   /** roofAt(x, z): height of the highest roof there, -99 where there is none. shops: every shopfront as built, {x, z: middle of the front at the wall, nx, nz: into the street, w, kind: index into KINDS, door: metres from the middle along (nz, -nx)}. */
   return { group, roofAt: over, shops: fronts, stats };

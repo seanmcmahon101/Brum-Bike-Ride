@@ -1,7 +1,7 @@
 """The blocks that Overpass would not give -> data/north/osm/<n>.json from Geofabrik's daily file of the West Midlands (OpenStreetMap, ODbL), in the same shape as an Overpass answer with `out geom`. Reads the PBF format itself: numpy and zlib only."""
 import json, struct, sys, zlib, pathlib, numpy as np
 from north_area import *
-SRC = sys.argv[1]; out = pathlib.Path("data/north/osm"); left = [b for b in {(i//4, j//4) for i, j in tiles()} if not (out/f"{b[0]}_{b[1]}.json").exists()] if len(sys.argv) < 3 else [tuple(map(int, a.split(","))) for a in sys.argv[2:]]; print("blocks", left)
+SRC = sys.argv[1]; out = DATA/"osm"; left = [b for b in {(i//4, j//4) for i, j in tiles()} if not (out/f"{b[0]}_{b[1]}.json").exists()] if len(sys.argv) < 3 else [tuple(map(int, a.split(","))) for a in sys.argv[2:]]; print("blocks", left)
 def var(b, i):
     r = s = 0
     while True:
@@ -71,4 +71,4 @@ for i, (r, t) in ways.items():
 for i, (t, roles, m, ty) in rels.items():
     m = [(a, r) for a, r, y in zip(m, roles, ty) if y == 1]; near = [b for b, q in boxes.items() if any(hit(of(a), q) for a, _ in m)]
     if near: e = dict(type="relation", id=i, tags=t, members=[dict(type="way", ref=a, role=r, geometry=shape(of(a))) for a, r in m]); [got[b].append(e) for b in near]
-for b, l in got.items(): (pathlib.Path(sys.argv[0]).parent.parent/out/f"{b[0]}_{b[1]}.json").write_text(json.dumps(dict(elements=l)), encoding="utf-8") if len(sys.argv) < 3 else pathlib.Path(f"data/north/part/check_{b[0]}_{b[1]}.json").write_text(json.dumps(dict(elements=l)), encoding="utf-8"); print(b, len(l), "things")
+for b, l in got.items(): (pathlib.Path(sys.argv[0]).parent.parent/out/f"{b[0]}_{b[1]}.json").write_text(json.dumps(dict(elements=l)), encoding="utf-8") if len(sys.argv) < 3 else (DATA/f"part/check_{b[0]}_{b[1]}.json").write_text(json.dumps(dict(elements=l)), encoding="utf-8"); print(b, len(l), "things")

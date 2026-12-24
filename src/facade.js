@@ -1,6 +1,6 @@
 // The wall shader. Every wall quad knows its metres (along, up) and points at a row of a small "design" texture that describes the building.
 // Windows are real holes to the eye: the view ray is followed into the wall, onto the reveal, the frame, the glass and then into a room.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { once } from './slim.js';
 import { reflectedStreet } from './signs.js';
 export const SCANS = ['red_brick_03', 'large_red_bricks', 'brick_wall_006', 'sandstone_blocks_08', 'concrete_wall_008', 'granite_tile', 'roof_slates_02'];
 
@@ -13,7 +13,7 @@ export async function wallScans(ctx) {
     const c = new OffscreenCanvas(S, S * n), g = c.getContext('2d', { willReadFrequently: true }); pics.forEach((p, i) => { g.drawImage(p, 0, i * S, S, S); p.close(); });
     const d = g.getImageData(0, 0, S, S * n).data;
     if (colour) for (let i = 0; i < n; i++) { let r = 0, G = 0, b = 0, k = 0; for (let j = i * S * S * 4; j < (i + 1) * S * S * 4; j += 4 * 41) { r += lin[d[j]]; G += lin[d[j + 1]]; b += lin[d[j + 2]]; k++; } mean.push(new THREE.Vector3(r / k, G / k, b / k)); }
-    const t = new THREE.DataArrayTexture(new Uint8Array(d.buffer), S, S, n); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+    const t = once(new THREE.DataArrayTexture(new Uint8Array(d.buffer), S, S, n)); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
   };
   const [colour, normal] = await Promise.all([stack('.c.webp', true), stack('.n.webp', false)]); return { colour, normal, mean };
 }

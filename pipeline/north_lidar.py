@@ -2,7 +2,7 @@
 import sys, time, urllib.request, pathlib, concurrent.futures as cf
 from north_area import *
 import re; src = (pathlib.Path(__file__).parent/"fetch_lidar.py").read_text(encoding="utf8"); L = dict((k, (a, b)) for k, a, b in re.findall(r'"(\w+)": \("([^"]+)", "([^"]+)"\)', src)); S = "https://environment.data.gov.uk/spatialdata/"; R = 30
-out = pathlib.Path("data/north/lidar"); out.mkdir(parents=True, exist_ok=True); jobs = [(k, *b) for b in sorted({(i//4, j//4) for i, j in tiles()}) for k in L]
+out = DATA/"lidar"; out.mkdir(parents=True, exist_ok=True); jobs = [(k, *b) for b in sorted({(i//4, j//4) for i, j in tiles()}) for k in L]
 def get(q):
     k, a, b = q; f = out/f"{k}_{a}_{b}.tif"
     if f.exists(): return

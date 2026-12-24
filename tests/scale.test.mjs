@@ -1,6 +1,6 @@
 // npm test   1:1. The north is measured against the survey (tests/survey.json, made by pipeline/north_survey.py): how far places are apart, where buildings stand, how large and how high they are.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
-const S = JSON.parse(fs.readFileSync('tests/survey.json')), dir = 'public/north/t', all = [];
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib'; import { NORTH } from './world.mjs';
+const S = JSON.parse(fs.readFileSync(process.env.NORTH_SURVEY || 'tests/survey.json')), dir = NORTH + '/t', all = [];
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 const area = p => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return Math.abs(a) / 2; };
 if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {

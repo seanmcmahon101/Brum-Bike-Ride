@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TRADES } from './big-pics.js';
 export const G = 13, DARK = 0x222427, STEEL = 0x8c9296, WHITE = 0xe9e8e2, STONE = 0xb9ab92;
 const c0 = new THREE.Color(), { max, min, round, abs, sin, cos } = Math;
-export const lin = h => (c0.setHex(h), [c0.r, c0.g, c0.b]), deep = (h, k) => ((h >> 16) * k | 0) << 16 | ((h >> 8 & 255) * k | 0) << 8 | (h & 255) * k | 0, one = (R, a) => a[R() * a.length | 0];
+export const lin = h => (c0.setHex(h), [c0.r, c0.g, c0.b]), deep = (h, k) => { const c = v => Math.min(255, v * k | 0); return c(h >> 16) << 16 | c(h >> 8 & 255) << 8 | c(h & 255); }, one = (R, a) => a[R() * a.length | 0];
 /** a colour a little off, as no two batches of brick are the same */
 export const off = (R, h, k = .09) => { const m = 1 + (R() - .5) * 2 * k, t = (R() - .5) * k; return [16, 8, 0].reduce((a, s, i) => a | max(0, min(255, (h >> s & 255) * m * (1 + (i ? i === 1 ? 0 : -t : t)))) << s, 0); };
 
@@ -76,7 +76,7 @@ export function shopBody(T, F, w, f, dl, dr, P) {
   else { T.box(F, a, b, lo, hi, 0, z, f.fascia, G, 'lrtb'); board(T, F, a, b, lo, hi, z, f.fascia, f, 20, at); }
   if (old) { T.box(F, -h - .03, h + .03, hi, hi + .09, 0, z + .16, paint, G, 'flrtb'); T.box(F, -h, h, hi + .09, hi + .13, 0, z + .1, 0x8a9094, 16, 'flrt'); }
   if (front === 'slab') { T.box(F, -h, h, hi, hi + .16, 0, 1.05, 0xb0aea4, 4, 'flrtb'); }
-  if (f.awn < (old || front === 'stall' ? .42 : .12) && front !== 'shut' && front !== 'board' && front !== 'slab' || front === 'stall') { const c = one(() => (f.awn * 97) % 1, [0x8a2b22, 0x1f4a3a, 0x24406a, 0xc88a24, 0x2f6f6a, 0xb8482a, 0x3a5a2a, paint]); awning(T, F, a + .08, b - .08, z, lo + .01, .45, 1.1 + f.extra * .4, c, f.hang < .55 ? 0xe9e4d8 : c); }
+  if (f.awn < (old || front === 'stall' ? .42 : .2) && front !== 'shut' && front !== 'board' && front !== 'slab' || front === 'stall') { const c = one(() => (f.awn * 97) % 1, [0x8a2b22, 0x1f4a3a, 0x24406a, 0xc88a24, 0x2f6f6a, 0xb8482a, 0x3a5a2a, paint]); awning(T, F, a + .08, b - .08, z, lo + .01, .45, 1.1 + f.extra * .4, c, f.hang < .55 ? 0xe9e4d8 : c); }
   if (front === 'shut') pic(T, F, P, 'wide', [0, 1, 0, 2, 6, 5, 3, 0][v], -h + pw, h - pw, .0, lo, .12);
   if (front === 'board') { const n = max(2, round((w - pw * 2) / 1.22)), q = (w - pw * 2) / n; for (let i = 0; i < n; i++) pic(T, F, P, 'door', i === (v % n) ? 23 : 22, -h + pw + i * q, -h + pw + (i + 1) * q, .02, lo, .08 + (i % 2) * .018, i % 2 ? 0xe0e0e0 : 0xffffff); }
   if (front === 'half') { const y = 1.75 + f.extra * .5; pic(T, F, P, 'wide', [0, 3, 0, 2, 0, 1, 0, 0][v], -h + pw, h - pw, y, lo, .1); }
@@ -86,6 +86,11 @@ export function shopBody(T, F, w, f, dl, dr, P) {
 export function shopNear(T, F, w, f, dl, dr, P, room) {
   const h = w / 2, { front, paint, lo, hi, z, v } = f, old = front === 'trad' || front === 'arcade', dk = deep(paint, .7), shut = front === 'shut' || front === 'board';
   if (old) for (const [a, b, d] of [[-h, -h + .24, dl], [h - .24, h, dr]]) { T.box(F, a - .02, b + .02, -d - .1, .26 - min(d, 0), 0, z, dk, G); T.box(F, a + .05, b - .05, .45, lo - .35, z - .04, z - .015, dk, G); T.box(F, a - .02, b + .02, lo - .2, lo - .08, 0, z + .04, paint, G); T.box(F, a - .01, b + .01, lo, hi, 0, z + .1, paint, G, 'flrb'); T.box(F, a + .05, b - .05, hi - .4, hi - .05, z + .1, z + .15, dk, G); if (v % 2) T.quad(F, [a - .02, hi + .09, z + .18], [b + .02, hi + .09, z + .18], [(a + b) / 2, hi + .34, z + .1], [(a + b) / 2, hi + .34, z + .1], paint, G); }
+  // the joinery stands out from the glass: a stallriser with its sill, posts, a transom; the doorway is a hole between them
+  if (!shut && front !== 'arcade' && front !== 'wrap') { const c = f.fr, m = f.side ? f.side * (h - .72) : 0, stall = max(.1, f.stall), wood = old || front === 'panel', d = wood ? .1 : .075, e0 = -h + (old ? .24 : .12), e1 = -e0; for (const [a, b] of [[e0, m - .56], [m + .56, e1]]) { if (b - a < .25) continue;
+      if (front !== 'tile') T.box(F, a, b, -max(dl, dr, 0) - .1, stall - .03, .025, d, front === 'lobby' ? 0x2a2624 : paint, front === 'slab' ? 29 : G, 'fr'); T.box(F, a, b, stall - .03, stall + .03, .025, d + .06, wood ? c : 0xb8bcbe, wood ? G : 14, 'flrt'); if (wood && stall > .35) for (let u = a + .12, n = max(1, round((b - a) / .9)), q = (b - a - .12) / n; n--; u += q) T.box(F, u, u + q - .12, .12, stall - .13, d, d + .02, dk, G, 'f');
+      for (const u of [a, b - .06]) T.box(F, u, u + .06, stall, lo - .04, .025, d, c, G, 'flr'); if (f.trans < 8) T.box(F, a, b, f.trans - .03, f.trans + .04, .025, d, c, G, 'ftb'); }
+    T.box(F, m - .56, m + .56, -.12, .025, 0, .2, 0x8f8c84, 4, 'ft'); }
   if (front === 'arcade') { const n = max(2, round((w - .5) / .85)), q = (w - .5) / n; for (let i = 0; i < n; i++) { const a = -h + .25 + i * q, m = a + q / 2, r = q / 2 - .03; for (let s = 0; s < 6; s++) { const A = s / 6 * 3.1416, B = (s + 1) / 6 * 3.1416; T.quad(F, [m - cos(A) * r, lo - r - .02 + sin(A) * r, .07], [m - cos(B) * r, lo - r - .02 + sin(B) * r, .07], [m - cos(B) * (q / 2), lo, .07], [m - cos(A) * (q / 2), lo, .07], f.fr, G); } if (i) T.box(F, a - .03, a + .03, f.stall, lo, .03, .1, f.fr, G); } }
   if (front === 'tile' && f.side) { const a = f.side < 0 ? -h + 1.3 : -h + .3, b = f.side > 0 ? h - 1.3 : h - .3; T.box(F, a, b, -max(dl, dr, 0) - .1, f.stall, .02, .06, f.v % 2 ? 0xe4e0d2 : 0x1f4a3a, 29, 'ft'); T.box(F, a, b, f.stall, f.stall + .05, .02, .12, 0xd8d4c8, 7); }
   if (front === 'lobby') { T.box(F, -h + .1, h - .1, lo - .46, lo - .02, .02, .07, 0xc8b88a, G); for (let u = -h + .4; u < h - .3; u += .42) T.box(F, u - .012, u + .012, lo - .44, lo - .04, .07, .085, 0x6a5a34, 14, 'f'); T.box(F, -h + .1, h - .1, lo - .5, lo - .46, .02, .11, 0xb8a060, 14); T.box(F, -h + .1, h - .1, f.stall - .03, f.stall + .02, .02, .08, 0xb8a060, 14); }

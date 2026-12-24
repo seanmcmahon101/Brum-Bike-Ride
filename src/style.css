@@ -71,4 +71,10 @@ body.bare .here, body.bare .keys, body.bare .tools, body.bare .card { visibility
   body.touch .here { bottom: auto; top: 74px; align-items: center; }
   .sheet.open { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 38vh; } .sheet aside { grid-row: 2; padding: 14px 16px; }
 }
+/* a phone on its side: the lower left is for the thumb that steers */
+@media (max-height: 500px) {
+  body.touch .here { left: max(14px, env(safe-area-inset-left)); bottom: auto; top: 14px; gap: 10px; align-items: center; } body.touch .here canvas { width: 84px; height: 84px; } body.touch .here .near { font-size: 14px; margin: 0 0 3px 4px; } body.touch .plate { font-size: 18px; } body.touch .keys { display: none; }
+  body.touch .card { bottom: auto; top: 70px; padding: 11px 15px; width: 270px; } body.touch .card strong { font-size: 19px; } body.touch .card p { font-size: 14px; }
+  body.touch .start { gap: 10px; padding: 18px 24px; } body.touch .start p { font-size: 16px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

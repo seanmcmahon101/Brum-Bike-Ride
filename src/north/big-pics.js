@@ -1,5 +1,6 @@
 // Pictures for the big buildings of the north: every name (all made up), the window displays, and the doors, shutters, notices and pub signs. Drawn once, shared by all.
 import * as THREE from 'three';
+import { once } from '../slim.js';
 import { displays, rng } from '../signs.js';
 
 // what a shop looks like: its display (cells of windows() below), the room behind (ROOMS in signs.js, from 1), what is stuck on the glass (VINYL), which fronts suit it (big-shop.js), [paintwork, fascia, lettering]
@@ -77,12 +78,14 @@ const PLACES = {
     'The Stubborn Heifer', 'The Damp Swan', 'The Second Best Crown', 'The Long Way Round', 'The Copper & Cod', 'The Loose Change', 'The Sunday Ox', 'The Mithered Goose', 'The Pie & Piano', 'The Last Lamp', 'The Tram That Never Came', 'The Idle Hammer', 'The Wet Bank Holiday', 'The Half Moon-ish', 'The Sutton Pigeon', 'The Old Grievance|good beds'],
   flats: ['Thrush House', 'Cormorant Court', 'Bulrush House', 'Damson Lodge', 'Walnut Court', 'Bracken Court', 'Larkspur House', 'Teasel Court', 'Wrekin View', 'Hollyhock House', 'Nos. 1 - 24|no ball games', 'Fernleaf Mansions'],
   tower: ['Kestrel Point', 'Severn Tower', 'Malvern Point', 'Avon House', 'Heron Tower', 'Clent Heights'],
-  office: ['Compass House', 'Midpoint', 'Ledger House', 'Sutton Gate', 'Paperclip Court', 'Carbon Copy House', 'Biscuit Meeting House', 'Lower Case'],
-  works: ['Blenkin Pressings Ltd', 'Hobday Fasteners|nuts · bolts · washers', 'The Aston Hinge Co.', 'Pugh & Daughters|galvanisers', 'Bright & Dull Plating', 'General Lids Ltd', 'The Hollow Ware Co.', 'Sprocket & Sprogg', 'Right Angle Bracket Co.', 'Grommet Supply', 'Tame Valley Springs', 'Unit 4b|round the back'],
+  office: ['Compass House', 'Midpoint', 'Ledger House', 'Sutton Gate', 'Paperclip Court', 'Carbon Copy House', 'Biscuit Meeting House', 'Lower Case', 'Quorum House', 'Swivel Chair Court', 'Lanyard House', 'Minute Book Chambers'],
+  works: ['Blenkin Pressings Ltd', 'Hobday Fasteners|nuts · bolts · washers', 'The Aston Hinge Co.', 'Pugh & Daughters|galvanisers', 'Bright & Dull Plating', 'General Lids Ltd', 'The Hollow Ware Co.', 'Sprocket & Sprogg', 'Right Angle Bracket Co.', 'Grommet Supply', 'Tame Valley Springs', 'Unit 4b|round the back', 'Onions & Sons|springs', 'Bodgit, Leggit & Pugh', 'Nechells Nuts|bolts extra', 'Sheet Metal & Sympathy', 'Deburring While U Wait', 'Gosta Gaskets', 'Two Lathes Ltd', 'Swarf & Orders'],
   retail: ['Sofas By The Acre', 'Tiles For Miles', 'Carpet Hangar', 'Paint & Despair', 'Superbostin|supermarket', 'Fresh-ish|supermarket', 'Pets & Regrets', 'Shelf Assembly', 'Beds Of Brum', 'The Big Shop|supermarket', 'Trolleys & Tribulations', 'Frozen Stiff|foods'],
   garage: ['Fill Yer Boots', 'Retread Carefully|tyres · tracking', 'Exhausted?|exhausts · brakes', 'M.O.T. & Tea', 'Pump & Circumstance', 'Bodywork Bob', 'Clutch At Straws|clutches · gearboxes'],
   school: ['Primary School', 'Junior & Infants', 'Community School', 'BOYS', 'GIRLS', 'INFANTS'],
   church: ['Ebenezer Chapel|1871', 'Gospel Hall', 'Community Church|all welcome, even you', 'Parish Church|10.30, bring a cardigan', 'Methodist Church', 'Church Hall|jumble, Saturday'],
+  low: ['Pigeon Fanciers|no throwing', 'Small Engines|& small talk', 'Scout Hut|knots by arrangement', 'Snooker, Upstairs|(there is no upstairs)', 'Upholstery|springs eternal', 'Bowls Club', 'Dance Studio|mind the lino', 'Motor Spares|mostly', 'Boxing Gym|knock first', 'Signs Whilst U Wait|and wait', 'The Ukulele Rooms', 'Allotment Society'],
+  park: ['CAR PARK|full, try Sutton', 'CAR PARK|head room 2.0 m, duck', 'MULTI STOREY|every one a tragedy'],
   civic: ['LIBRARY', 'COUNCIL OFFICES', 'PUBLIC BATHS', 'HEALTH CENTRE', 'FIRE STATION', 'COMMUNITY CENTRE', 'MASONIC HALL', 'SOCIAL CLUB'],
 };
 const serif = 'Georgia, "Times New Roman", serif', FACES = [`bold 1px ${serif}`, `1px "Palatino Linotype", Palatino, ${serif}`, `bold italic 1px ${serif}`, `1px Rockwell, ${serif}`, `1px "Copperplate Gothic Bold", ${serif}`, '1px "Brush Script MT", "Segoe Script", cursive', '900 1px "Arial Black", Arial, sans-serif', 'bold 1px "Century Gothic", Futura, "Trebuchet MS", sans-serif', '1px "Gill Sans MT", Calibri, sans-serif', 'bold 1px "Franklin Gothic Medium", "Arial Narrow", sans-serif', 'bold 1px Verdana, sans-serif', '1px Impact, "Arial Narrow", sans-serif', 'bold 1px "Comic Sans MS", cursive', 'italic 900 1px "Arial Black", Arial, sans-serif'];
@@ -109,7 +112,7 @@ export function names(phone) {
   g.letterSpacing = '0px'; Object.keys(ICONS).forEach((k, i) => {
     const ch = i % 3, x = (i / 3 | 0) * 128, y = rows * CH, p = new Path2D(), M = (a, b) => p.moveTo(a, b); ICONS[k](p, M, (...v) => { for (let j = 0; j < v.length; j += 2) p.lineTo(v[j], v[j + 1]); }, (a, b, r) => { M(a + r, b); p.arc(a, b, r, 0, 7); }); g.save(); g.translate(x, y); g.fillStyle = ['#f00', '#0f0', '#00f'][ch]; g.fill(p); g.restore(); icon[k] = { ch, u0: (x + 3) / W, u1: (x + 125) / W, v0: (y + 3) / H, v1: (y + 125) / H };
   });
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return { texture: t, by, icon, count: all.length, shops: TRADE.reduce((a, k) => a + TRADES[k].names.length, 0) };
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return { texture: once(t), by, icon, count: all.length, shops: TRADE.reduce((a, k) => a + TRADES[k].names.length, 0) };
 }
 
 /** Window displays, 4 x 8 cells of 4 m by 2 m: the fifteen of the city centre, then sixteen for a suburb. */
@@ -135,7 +138,7 @@ export function windows(phone) {
     () => { b('#5a4a58', 0, 0, w, 256); for (let x = 0; x < w; x += 14) b('#6a5868', x, 0, 7, 256); b('#d8d4ca', 60, 170, 110, 60); b('#eeeae0', 76, 120, 78, 54, 26); b('#d8d4ca', 340, 170, 110, 60); b('#3a3a40', 356, 112, 78, 62, 30); o('#f4f0e8', 250, 170, 34, .9); for (let i = 0; i < 26; i++) o(pick(['#f8f4ec', '#e8d8e4', '#8aa888']), 250 + (R() - .5) * 70, 160 + (R() - .5) * 46, 7); b('#c8b890', 238, 194, 24, 40); },
     () => { b('#22252a', 0, 0, w, 256); card(10, 12, 150, 200, '#b8201c', 'JOIN/BEFORE/YOU SIT/DOWN'); card(176, 12, 150, 200, '#ffe14a', 'FIRST/WEEK/FREE*', '#1a1a1a'); card(342, 12, 158, 200, '#2a5fa8', '*THEN/NOT/FREE'); }];
   draw.forEach((f, i) => { const k = i + 16; g.save(); g.beginPath(); g.translate(k % 4 * w, (k >> 2) * h); g.rect(0, 0, w, h); g.clip(); f(); g.restore(); });
-  const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; return x;
+  const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; return once(x);
 }
 
 /** Doors, shutters, hoardings, pub signs, notices. at(name, i) gives the corners the way trim wants them. */
@@ -167,5 +170,5 @@ export function pictures(phone) {
   const bill = (f, e, a, s, d) => () => { b(f, 0, 0, 128, 160); d(); t(a, 64, 112, Math.min(34, 180 / a.length), e, '900'); t(s, 64, 138, Math.min(13, 215 / s.length), e); };
   put('bill', [bill('#e4572e', '#fdf6e6', 'BRASS', 'every Thursday regardless', () => { o('#f3a712', 64, 52, 34); o('#e4572e', 64, 52, 20); o('#1b1f38', 64, 52, 10); }), bill('#1b1f38', '#f3a712', 'BINGO', 'eyes down, chins up', () => { for (let i = 0; i < 9; i++) o('#fdf6e6', 34 + i % 3 * 30, 22 + (i / 3 | 0) * 26, 10); }), bill('#2f8f83', '#fdf6e6', 'JUMBLE', 'no refunds, no eye contact', () => { p('#fdf6e6', 30, 80, 40, 20, 90, 20, 100, 80); }), bill('#fdf6e6', '#c8323c', 'LOST CAT', "he's not bothered", () => { o('#333', 64, 52, 26); p('#333', 42, 44, 46, 14, 62, 32); p('#333', 86, 44, 82, 14, 66, 32); }), bill('#d8a1b4', '#29335c', 'KEEP FIT', 'or keep sitting', () => { for (let i = 0; i < 3; i++) { o('#29335c', 36 + i * 28, 24, 8); b('#29335c', 30 + i * 28, 34, 12, 44, 5); } }), bill('#f0c02c', '#1b1f38', 'WE BUY', 'any owd tranklements', () => t('?', 64, 78, 80, '#1b1f38', '900')), bill('#29335c', '#fdf6e6', 'CIRCUS', 'one tent, some peril', () => { for (let i = 0; i < 6; i++) p(i % 2 ? '#fdf6e6' : '#c8323c', 64, 10, 16 + i * 16, 80, 32 + i * 16, 80); }), bill('#efe9dc', '#2f5a48', 'ALLOTMENT', 'show · marrows · grudges', () => { o('#3f7a3a', 64, 52, 44, .4); o('#7ab05a', 64, 48, 36, .22); })]);
   const x = new THREE.CanvasTexture(c); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 8;
-  return { texture: x, at(n, i, ch = 255) { const [a, e, per, y0] = S[n], X = i % per * a, Y = y0 + (i / per | 0) * e, q = 1.5; return { ch, u0: (X + q) / W, u1: (X + a - q) / W, v0: (Y + q) / H, v1: (Y + e - q) / H }; } };
+  return { texture: once(x), at(n, i, ch = 255) { const [a, e, per, y0] = S[n], X = i % per * a, Y = y0 + (i / per | 0) * e, q = 1.5; return { ch, u0: (X + q) / W, u1: (X + a - q) / W, v0: (Y + q) / H, v1: (Y + e - q) / H }; } };
 }

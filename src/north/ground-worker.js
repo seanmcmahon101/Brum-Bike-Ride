@@ -26,7 +26,9 @@ function trim(edge, qx, qz) {
 
 const SUTTON = [5200, -9230, 260];
 /** What the footways of a street are made of, as a byte: 0 stone (the middle of Sutton), 85 slabs 60 x 60 cm, 170 slabs 90 x 60, 255 tarmac. The same in every tile. */
-const footway = ([st, c], x, z) => { if (Math.hypot(x - SUTTON[0], z - SUTTON[1]) < SUTTON[2]) return 0; let h = Math.imul(st + 77, 0x9e3779b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = ((h ^ h >>> 13) >>> 0) / 4294967296; return st < 0 || h < .5 ? 255 : h < .72 ? 85 : 170; };
+const footway = ([st, c], x, z) => { if (Math.hypot(x - SUTTON[0], z - SUTTON[1]) < SUTTON[2]) return 0; let h = Math.imul(st + 77, 0x9e3779b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = ((h ^ h >>> 13) >>> 0) / 4294967296; return st < 0 || h < .5 ? 212 : h < .72 ? 44 : 128; };
+/** What its road is made of, 0..39, added to the byte of the footway: 8 kinds of surface (ground.js), each in 5 shades. */
+const YARD = 8, tarmac = ([st, c]) => { if (st < 0) return 5 + c % 5; let h = Math.imul(st + 1234567, 0x9e3779b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); h = (h ^ h >>> 16) >>> 0; return h % 8 * 5 + (h >>> 8) % 5; };
 
 async function picture(bytes, look) {
   const b = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (!look) return [b];
@@ -57,8 +59,8 @@ async function tile({ i, j }) {
   for (let q = 0; q <= F; q++) for (let p = 0; p <= F; p++) { const k = q * (F + 1) + p; fp.set([p * fs, ground(p * fs, q * fs) + .06, q * fs], k * 3); fnor.set(up(0, p * fs, q * fs), k * 4); if (p < F && q < F) { fi.set([k, k + F + 1, k + F + 2, k, k + F + 2, k + 1], m); m += 6; } } v = (F + 1) ** 2;
   hem(fs, sew(fp, fnor, fc, fi, fs, true));
 
-  // ---- kerbs and yellow lines
-  const kerbs = [], yellow = (x, z) => { const p = x * 2 | 0, q = z * 2 | 0; return p >= 0 && q >= 0 && p < SIDE && q < SIDE && light[(q * SIDE + p) * 4 + 2] > 128; };
+  // ---- kerbs; the yellow lines come with the rest of the paint
+  const kerbs = [], yellow = () => false;
   if (edge.chains.length) { const g = kerbMeshes({ W: { ground } }, edge, pos, {}, yellow), by = new Map(); for (const o of g.children) { const l = by.get(o.material); l ? l.push(o) : by.set(o.material, [o]); }
     for (const l of by.values()) { const A = l[0].geometry.attributes, I = new Uint32Array(l.reduce((s, o) => s + o.geometry.index.count, 0)); let k = 0; for (const o of l) { I.set(o.geometry.index.array, k); k += o.geometry.index.count; } kerbs.push({ p: A.position.array, n: A.normal.array, k: A.aK.array, i: I }); } }
 
@@ -74,11 +76,12 @@ async function tile({ i, j }) {
   for (const [k, w, l] of head.decks ?? []) if (l.length > 5) items.decks.push({ kind: 'deck', k, w, p: l.map((v, q) => q % 3 === 0 ? v + X : q % 3 === 2 ? v + Z : v), x: l[0] + X, y: l[1], z: l[2] + Z, s: seed(l[0], l[2]) });
   for (const p of head.rail ?? []) if (p.length > 3) items.decks.push({ kind: 'rail', p: world(p), x: p[0] + X, y: ground(p[0], p[1]), z: p[1] + Z, s: seed(p[0], p[1]) });
   const segs = []; for (const [st, c, w, , l] of head.roads ?? []) for (let k = 0; k + 3 < l.length; k += 2) segs.push(l[k] + X, l[k + 1] + Z, l[k + 2] + X, l[k + 3] + Z, st, c, w); let lo = 1e9, hi = -1e9; for (const y of H) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-  const rows = head.roads ?? [], dir = laid(rows.map(r => r[4]), 0, 0, T, T, rows.map(r => footway(r, r[4][0] + X, r[4][1] + Z))), paint = marks(rows, head.things?.signal ?? [], { surface, ground, lit: (x, z) => light[(Math.min(SIDE - 1, Math.max(0, z * 2 | 0)) * SIDE + Math.min(SIDE - 1, Math.max(0, x * 2 | 0))) * 4 + 1] / 255 });
+  const rows = head.roads ?? [], dir = laid(rows.map(r => r[4]), 0, 0, T, T, rows.map(r => footway(r, r[4][0] + X, r[4][1] + Z) + tarmac(r))), t0 = performance.now(), paint = marks({ i, j, X, Z, H, mask, light, edge, pos, rows, cars: head.things?.car ?? [], tram: head.tram ?? [], KERB, real: /\/north\/$/.test(base) }), took = performance.now() - t0;
+  const shade = v => v < 44 ? v : v < 128 ? v - 44 : v < 212 ? v - 128 : v - 212;
   // yards and car parks away from any street are tarmac: there two tiles would not agree on the nearest street
   const S = T / 2, by = new Uint8Array(S * S); for (const [, , , , l] of rows) for (let q = 2; q < l.length; q += 2) { const n = Math.ceil(Math.hypot(l[q] - l[q - 2], l[q + 1] - l[q - 1]) / 3) || 1; for (let e = 0; e <= n; e++) { const x = (l[q - 2] + (l[q] - l[q - 2]) * e / n) / 2 | 0, z = (l[q - 1] + (l[q + 1] - l[q - 1]) * e / n) / 2 | 0; for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) if (a * a + b * b < 40 && x + a >= 0 && z + b >= 0 && x + a < S && z + b < S) by[(z + b) * S + x + a] = 1; } }
-  for (let q = 0; q < by.length; q++) if (!by[q] && Math.hypot(X + q % S * 2 - SUTTON[0], Z + (q / S | 0) * 2 - SUTTON[1]) > SUTTON[2]) dir[q * 2 + 1] = 255; for (const b of head.big ?? []) if (b.k === 'church') { const [x, z] = mid(b.p); for (let q = 0; q < T / 2; q++) for (let p = 0; p < T / 2; p++) if (Math.hypot(p * 2 + 1 - x, q * 2 + 1 - z) < 24) dir[(q * T / 2 + p) * 2 + 1] = 0; }
-  const out = { i, j, H, mask, lo, hi, healed, a, bb, c: any ? c : null, dir, marks: paint, near: { p: pos, n: nor, c: cls, i: idx }, far: { p: fp, n: fnor, c: fc, i: fi }, kerbs, items, roads: new Float64Array(segs), oneway: Uint8Array.from((head.roads ?? []).flatMap(([, , , o, l]) => Array(Math.max(0, l.length / 2 - 1)).fill(o ? 1 : 0))) };
+  for (let q = 0; q < by.length; q++) if (!by[q] && Math.hypot(X + q % S * 2 - SUTTON[0], Z + (q / S | 0) * 2 - SUTTON[1]) > SUTTON[2]) dir[q * 2 + 1] = 212 + YARD; for (const b of head.big ?? []) if (b.k === 'church') { const [x, z] = mid(b.p); for (let q = 0; q < T / 2; q++) for (let p = 0; p < T / 2; p++) if (Math.hypot(p * 2 + 1 - x, q * 2 + 1 - z) < 24) { const k = (q * T / 2 + p) * 2 + 1; dir[k] = shade(dir[k]); } }
+  const out = { i, j, H, mask, lo, hi, healed, took, a, bb, c: any ? c : null, dir, marks: paint, near: { p: pos, n: nor, c: cls, i: idx }, far: { p: fp, n: fnor, c: fc, i: fi }, kerbs, items, roads: new Float64Array(segs), oneway: Uint8Array.from((head.roads ?? []).flatMap(([, , , o, l]) => Array(Math.max(0, l.length / 2 - 1)).fill(o ? 1 : 0))) };
   postMessage(out, [H.buffer, mask.buffer, a, bb, ...(any ? [c] : []), out.dir.buffer, ...[out.near, out.far, paint, ...kerbs].flatMap(g => [...new Set(Object.values(g).map(q => q.buffer))]), out.roads.buffer]);
 }
 onmessage = ({ data }) => { if (data.rim) { rim = data.rim; base = data.base; } else tile(data).catch(e => postMessage({ i: data.i, j: data.j, error: String(e.stack || e) })); };

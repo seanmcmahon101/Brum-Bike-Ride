@@ -1,10 +1,10 @@
 """The paper map of the north for the big and the little map -> public/north/map/<a>_<b>.webp (960 m squares, 1200 pixels, in the colours of src/hud.js) and names.json: { have: [[a, b]], names: [[street, x, z, angle, longest piece, whole length]] }"""
 import pickle,sys,json,math,pathlib,multiprocessing as mp
 from north_land import *
-S=960; PX=1200; K=PX*2/S; OUT=pathlib.Path("public/north/map")
+S=960; PX=1200; K=PX*2/S; OUT=OUT/"map"
 STYLE=dict(big="#c3c0b8",home="#c9a493"); INK="#8c8375"
 def start():
-    global D,TR; D=pickle.load(open("data/north/land.pkl","rb")); TR={k:(P:=polys(D[k]),STRtree(P)) for k in("fast","hard","green","water")}; TR["B"]=([b[0] for b in D["B"]],STRtree([b[0] for b in D["B"]])); TR["rail"]=(D["rail"],STRtree(D["rail"])); TR["deck"]=(D["deck"],STRtree([q["l"] for q in D["deck"]]))
+    global D,TR; D=pickle.load(open(WORK/"land.pkl","rb")); TR={k:(P:=polys(D[k]),STRtree(P)) for k in("fast","hard","green","water")}; TR["B"]=([b[0] for b in D["B"]],STRtree([b[0] for b in D["B"]])); TR["rail"]=(D["rail"],STRtree(D["rail"])); TR["deck"]=(D["deck"],STRtree([q["l"] for q in D["deck"]]))
 def square(ab):
     a,b=ab; x0,z0=-720+a*S,-600+b*S; R=box(x0,z0,x0+S,z0+S); im=Image.new("RGB",(PX*2,PX*2),"#e6e2d6"); d=ImageDraw.Draw(im); f=lambda c:[((q[0]-x0)*K,(q[1]-z0)*K) for q in c]
     for k,col in(("green","#b2c996"),("hard","#f1e2c8"),("water","#86b2cd"),("fast","#ffffff"),("B",STYLE["home"])):
@@ -25,7 +25,7 @@ def square(ab):
 if __name__=="__main__":
     OUT.mkdir(parents=True,exist_ok=True); [q.unlink() for q in OUT.glob("*.webp")]; T_=sorted({(i//4,j//4) for i,j in tiles()})
     with mp.Pool(4,start) as p: done=p.map(square,T_)
-    d=pickle.load(open("data/north/land.pkl","rb")); by={}
+    d=pickle.load(open(WORK/"land.pkl","rb")); by={}
     for r in d["road"]:
         if r["name"] and not r["drive"]: by.setdefault(r["name"],[]).append(r["l"])
     out=[]

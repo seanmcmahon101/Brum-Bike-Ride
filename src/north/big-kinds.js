@@ -1,7 +1,7 @@
 // Every kind of big building that is not a shop: its styles as data. Fields as in UPPERS (big-shop.js), and: fh a storey, gf [wall type of the ground floor (0 plain, 1 as above, 2 old with door, 3 glass, 4 back), its height],
 // all = the same on every side, roof flat | pitch | saw | spans | barrel | low, ends hip | gable, cov [trim code, colours], x what is hung on it (big-build.js)
 import { WHITE, STONE } from './big-shop.js';
-const RED = [0x835648, 0x754c42, 0x8e6350, 0x684640, 0x7e5a50], DUN = [0x6e4e42, 0x7a5546, 0x5f4a42], RUST = [0x7c5e50, 0x866a58, 0x6e544a, 0x8a6452, 0x927660], BUFF = [0xb99f78, 0xa98c68, 0xc4ac84], CREAM = [0xe4dcc6, 0xe9e4d6, 0xd8d2c0], CONC = [0xa8a69c, 0xb4b1a6, 0x9a988e], SHEET = [0x8a9498, 0x5a6a72, 0x4a5a52, 0xc4c6c0, 0x3f5a74, 0x8a3a30, 0xa8a48e], SLATE = [6, [0x5c6470, 0x666a72, 0x545a62]], CLAY = [23, [0x8e4a36, 0x7a4032, 0x9a5a40]], TILE = [24, [0x6a4a40, 0x5a5450, 0x7a4c3c, 0x4c4a4a]], OLDTIN = [26, [0x8a8f8c, 0x9a9a92, 0x7a8488]], SEAM = [27, [0x8a9498, 0x5a6268, 0x6a7a72]];
+const RED = [0x835648, 0x754c42, 0x8e6350, 0x684640, 0x7e5a50], DUN = [0x6e4e42, 0x7a5546, 0x5f4a42], RUST = [0x7c5e50, 0x866a58, 0x6e544a, 0x8a6452, 0x927660], BUFF = [0xb99f78, 0xa98c68, 0xc4ac84], CREAM = [0xe4dcc6, 0xe9e4d6, 0xd8d2c0], CONC = [0xa8a69c, 0xb4b1a6, 0x9a988e], SHEET = [0x8a9498, 0x5a6a72, 0x4a5a52, 0xc4c6c0, 0x3f5a74, 0x8a3a30, 0xa8a48e], SLATE = [6, [0x5c6470, 0x666a72, 0x545a62]], CLAY = [23, [0x7c4c3e, 0x6c4238, 0x86584a]], TILE = [24, [0x6a4a40, 0x5a5450, 0x7a4c3c, 0x4c4a4a]], OLDTIN = [26, [0x8a8f8c, 0x9a9a92, 0x7a8488]], SEAM = [27, [0x8a9498, 0x5a6268, 0x6a7a72]];
 export const KINDS = {
   flats: {
     balcony: { age: 'post', b: [1, RUST], tr: [WHITE, 0xc8c8c0], fr: [WHITE], w: .9, s: .85, h: 2.2, g: 4, d: 1, bay: 3.2, fh: 2.65, gf: [1], roof: 'flat', x: ['balconies', 'entry', 'clutter'] },
@@ -49,7 +49,7 @@ export const KINDS = {
     mill: { age: 'vic', b: [2, RED], tr: [0x8a8478], fr: [0x4a5a52, WHITE], w: .75, s: .9, h: 2.8, rise: .3, g: 5, d: 0, bay: 2.7, fh: 3.6, gf: [1], all: 1, roof: 'pitch', ends: 'gable', cov: SLATE, x: ['loading', 'name', 'hoist'] },
     daylight: { age: 'inter', b: [-1, CREAM], tr: [0x3f6a62, 0x8a3a30], fr: [0x4a6a62, WHITE], k: 1, w: 1, s: .95, h: 3, g: 3, d: 0, bay: 3.4, fh: 3.8, gf: [1], all: 1, roof: 'flat', x: ['loading', 'name', 'fins', 'clutter'] },
     asbestos: { age: 'inter', b: [1, RUST], tr: [0xa8a498], fr: [0x4a5a5a], w: 1.3, s: 1.5, h: 3, g: 5, d: 1, bay: 4.2, fh: 5, gf: [1], all: 1, roof: 'spans', cov: OLDTIN, x: ['loading', 'name', 'vents'] },
-    shed: { age: 'post', b: [-1, SHEET], tr: [0xb8b6ac], fr: [0xd8dad8], w: 0, s: 1, h: 2, g: 4, d: 9, bay: 0, fh: 6, fin: 1, gf: [0], low: [1, RUST], all: 1, roof: 'low', ends: 'gable', cov: SEAM, x: ['loading', 'name', 'vents'] },
+    shed: { age: 'post', b: [-1, SHEET], tr: [0xb8b6ac], fr: [0xd8dad8], w: 0, s: 1, h: 2, g: 4, d: 9, bay: 0, fh: 6, fin: 1, gf: [0], low: [1, RUST], all: 1, roof: 'low', ends: 'gable', cov: SEAM, x: ['loading', 'name', 'vents', 'glazedcorner'] },
     unit: { age: 'new', b: [-1, SHEET], tr: [0x9a9c9e], fr: [0x3a3c40], w: 0, s: 1, h: 2, g: 2, d: 9, bay: 0, fh: 6, fin: 2, gf: [0], low: [0, [0x7a706a, 0x8a5a4a]], all: 1, roof: 'low', ends: 'gable', cov: SEAM, x: ['loading', 'name', 'glazedcorner'] },
     barrel: { age: 'inter', b: [2, DUN], tr: [0x8a8478], fr: [0x4a5a52], w: 1.1, s: 1.6, h: 3.4, g: 5, d: 1, bay: 3.8, fh: 5, gf: [1], all: 1, roof: 'barrel', cov: OLDTIN, x: ['loading', 'name'] },
     yard: { age: 'post', b: [1, BUFF], tr: [0xa8a69c], fr: [WHITE], w: 1.1, s: 1.9, h: 3, g: 4, d: 9, bay: 3.6, fh: 4.2, gf: [1], all: 1, roof: 'spans', cov: OLDTIN, x: ['loading', 'name', 'vents'] },
@@ -88,6 +88,22 @@ export const KINDS = {
     tyres: { b: [-1, SHEET], tr: [0xc8c6bc], fr: [WHITE], w: 0, s: 1, h: 2, g: 4, d: 9, bay: 0, fh: 6, fin: 1, gf: [0], low: [1, RUST], all: 1, roof: 'low', ends: 'gable', cov: OLDTIN, x: ['engines', 'name', 'tyres'] },
     showroom: { age: 'inter', b: [-1, CREAM], tr: [0x3f6a62, 0x8a3a30], fr: [0x3a4a44], w: 1.3, s: .9, h: 2.3, g: 5, d: 9, bay: 3.8, fh: 3, gf: [3, 3.8], roof: 'flat', x: ['name', 'fins', 'engines'] },
     arch: { age: 'vic', b: [2, DUN], tr: [0x8a8478], fr: [WHITE], w: .7, s: 1.2, h: 2.4, rise: .3, g: 5, d: 0, bay: 4, fh: 4, gf: [1], roof: 'pitch', ends: 'gable', cov: OLDTIN, x: ['engines', 'name', 'tyres'] },
+  },
+  park: {
+    slabs: { b: [-1, [0x26282a]], tr: [0xc0beb4], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], all: 1, parking: 1, pan1: 0xb4b1a6, roof: 'flat', x: ['parking', 'name'] },
+    brown: { b: [-1, [0x242628]], tr: [0x9a978c], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], all: 1, parking: 2, pan1: 0x86604f, roof: 'flat', x: ['parking', 'name'] },
+    finned: { b: [-1, [0x2a2c2e]], tr: [0x7a9a8a, 0xb8763a, 0x5a7a9a], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], all: 1, parking: 3, pan1: 0x9aa0a2, roof: 'flat', x: ['parking', 'name'] },
+  },
+  low: {
+    lodge: { age: 'inter', b: [1, RUST], tr: [0xc8bca0], fr: [WHITE, 0x3f5a4a], w: .9, s: .85, h: 2.2, g: 5, d: 1, l: 2, bay: 3.1, fh: 3, gf: [1], all: 1, quoin: 1, roof: 'pitch', ends: 'hip', cov: CLAY, x: ['entry', 'name', 'chimneys'] },
+    dairy: { age: 'inter', b: [-1, CREAM], tr: [0x3a6a5a, 0x7a3428], fr: [0x3a4a44, WHITE], w: 1.1, s: .95, h: 2.3, g: 5, d: 9, bay: 3.3, fh: 3.2, fin: 10, pan: [0x3a7a64, 0x2f4f7a, 0x9a3a2a], gf: [1], all: 1, roof: 'flat', x: ['entry', 'name', 'clutter'] },
+    shop: { age: 'vic', b: [2, DUN], tr: [0x8a8478], fr: [0x4a5a52, WHITE], w: .85, s: 1.1, h: 2.5, rise: .3, g: 5, d: 0, bay: 2.9, fh: 3.4, gf: [1], all: 1, roof: 'pitch', ends: 'gable', cov: SLATE, x: ['loading', 'name', 'chimneys'] },
+    hall: { age: 'vic', b: [2, RED], tr: [0xc4b698], fr: [WHITE], w: .55, s: 1, h: 2.6, rise: .95, g: 5, d: 5, str: 1, bay: 2.6, fh: 3.4, gf: [1], all: 1, roof: 'pitch', ends: 'gable', cov: SLATE, x: ['schooldoor', 'name', 'coped'] },
+    club: { age: 'post', b: [1, BUFF], tr: [WHITE], fr: [WHITE, 0x3a5a7a], w: 1.2, s: 1, h: 2.3, g: 4, d: 9, bay: 3.4, fh: 3, fin: 12, pan: [0x4a7488, 0x8a3a30, 0x5a7a5a], gf: [1], all: 1, roof: 'flat', x: ['entry', 'name', 'clutter'] },
+    units: { age: 'post', b: [1, RUST], tr: [0xb8b6ac], fr: [WHITE], w: 1, s: 1.3, h: 2.3, g: 4, d: 1, bay: 3.8, fh: 3.2, gf: [1], all: 1, roof: 'low', ends: 'gable', cov: OLDTIN, x: ['loading', 'name', 'vents'] },
+    tin: { age: 'post', b: [-1, SHEET], tr: [0xd8d4c8], fr: [WHITE], w: .9, s: 1.2, h: 2.2, g: 4, d: 9, bay: 4, fh: 3.2, fin: 1, pan: [0x5a6a72, 0x8a3a30, 0x3f5a74], gf: [1], all: 1, roof: 'low', ends: 'gable', cov: OLDTIN, x: ['loading', 'name'] },
+    surgery: { age: 'new', b: [1, [0xb09a78, 0xa8604a]], tr: [WHITE], fr: [0x3a3c40], w: .9, s: .75, h: 2.3, g: 2, d: 9, bay: 3, fh: 3, fin: 12, pan: [0x9a6a42, 0x3a8a9a], gf: [1], all: 1, roof: 'low', ends: 'gable', cov: SEAM, x: ['entry', 'name'] },
+    glass: { age: 'new', b: [-1, [0x8a9094, 0xd8d8d4]], tr: [0x9a9c9e], fr: [0x3a3c40], k: 5, w: 1, s: .3, h: 2.6, g: 1, d: 0, l: 0, bay: 2.8, fh: 3.2, pan: [0x3a5a6a, 0x9a6a42], gf: [1], all: 1, roof: 'flat', x: ['entry', 'name', 'clutter'] },
   },
   plain: {
     lockup: { b: [1, BUFF], tr: [0xa8a69c], fr: [WHITE], w: 0, bay: 0, fh: 3, gf: [0], roof: 'flat', x: ['doors'] },

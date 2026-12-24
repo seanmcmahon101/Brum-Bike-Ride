@@ -7,7 +7,10 @@ import * as THREE from 'three';
 import { cityLight } from '../world.js';
 import { leafTexture, barkTexture } from './greens-paint.js';
 import { MODELS, grow } from './greens-grow.js';
-import { plant, solids, look, demo } from './greens-plant.js';
+import { plant, solids as hard, look, demo } from './greens-plant.js';
+import { KEEP } from './yards-survey.js';
+// no tree grows through a landmark that is bigger than the survey thought
+const shut = o => KEEP.some(([x, z, w, l]) => Math.abs(o.x - x) < w + 3 && Math.abs(o.z - z) < l + 3), solids = items => hard(items.filter(o => !shut(o)));
 export { solids, look, demo };
 
 const { PI, sin, cos, sqrt, min, max, hypot, ceil, floor } = Math, DRAWS = 4096, ROW = 64, VIEWS = 3, CELL = [128, 192], COLS = 16, FAR = 900;
@@ -130,7 +133,7 @@ export async function create(ctx) {
   const enlarge = () => { const n = cap * 2, big = a => { const b = new a.constructor(n); b.set(a); return b; }, t = canvas(n); t.image.data.set(tree.image.data); tree.dispose(); tree = tTree.value = grove._matricesTexture = t; X = big(X); Z = big(Z); Y = big(Y); H = big(H); RR = big(RR); LOD = big(LOD); SK = big(SK); near = new Int32Array(n); cap = n; dirty.clear(); };
   const send = () => { if (dirty.size * 6 > cap / ROW) tree.clearUpdateRanges(); else for (const r of dirty) tree.addUpdateRange(r * ROW * 16, ROW * 16); if (dirty.size) tree.needsUpdate = true; dirty.clear(); stale = true; };
   function add(items) {
-    const mine = []; for (const o of items) for (const t of plant(o)) {
+    const mine = []; for (const o of items) for (const t of plant(o)) { if (shut(t)) continue;
       if (!free.length && top === cap) enlarge(); const i = free.length ? free.pop() : top++, y = o.kind === 'wood' ? W.ground(t.x, t.z) + .07 : o.y; X[i] = t.x; Z[i] = t.z; Y[i] = y; H[i] = t.h; RR[i] = t.r; LOD[i] = t.lod; SK[i] = t.m;
       const d = tree.image.data, k = i * 16; d[k] = t.x - ox; d[k + 1] = y; d[k + 2] = t.z - oz; d[k + 3] = t.yaw; d[k + 4] = t.sx; d[k + 5] = t.sy; d[k + 6] = t.lx; d[k + 7] = t.lz; d[k + 8] = t.c[0]; d[k + 9] = t.c[1]; d[k + 10] = t.c[2]; d[k + 11] = t.dens; d[k + 12] = t.lod; d[k + 13] = t.wa; d[k + 14] = t.wp; d[k + 15] = t.m * 16 + floor(t.dark * 7) * 2 + (t.flip ? 1 : 0); dirty.add(i / ROW | 0); mine.push(i);
     }

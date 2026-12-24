@@ -3,7 +3,7 @@ import json, sys, time, urllib.request, urllib.parse, pathlib
 from north_area import *
 blocks = {}
 for i, j in tiles(): blocks.setdefault((i//4, j//4), []).append((i, j))
-out = pathlib.Path("data/north/osm"); left = [b for b in blocks if not (out/f"{b[0]}_{b[1]}.json").exists()]; print(len(blocks), "blocks,", len(left), "to fetch", flush=True); hosts = ["overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems"]
+out = DATA/"osm"; left = [b for b in blocks if not (out/f"{b[0]}_{b[1]}.json").exists()]; print(len(blocks), "blocks,", len(left), "to fetch", flush=True); hosts = ["overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems"]
 
 def ask(b, a, c_, turn):
     f = out.parent/"part"/f"{b[0]}_{b[1]}_{a}{c_}.json"; f.parent.mkdir(exist_ok=True)

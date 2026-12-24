@@ -5,6 +5,7 @@ import { cityLight } from '../world.js';
 import { glassMaterial, streetShine } from '../cars.js';
 import { rnd, mix } from './yards-plan.js';
 import { NOISE, COVER, LEAFLIGHT, BARS } from './yards-mesh.js';
+import { gear, draw, CELLS } from './yards-gear.js';
 const { PI, sin, cos, floor, min, max, abs, hypot } = Math;
 export const LEAFT = 8, BLADE = 9;                                               // leaves in the colour of the item; blades and petals: last number 1 = in the colour of the item
 
@@ -12,7 +13,7 @@ export const LEAFT = 8, BLADE = 9;                                              
 const S = 2048, CELL = { sprig0: [0, 0, 256, 256], sprig1: [256, 0, 256, 256], sprig2: [512, 0, 256, 256], sprig3: [768, 0, 256, 256], hedge: [1024, 0, 256, 224], rail: [1284, 0, 512, 224], cab: [1800, 0, 240, 240] };
 const SIGN = ['s30', 's20', 'give', 'noent', 'nowait', 'oneway', 'round', 'school', 'hump', 'bend', 'cam', 'park', 'dead', 'weight', 'cycle', 'cross']; SIGN.forEach((n, i) => CELL[n] = [i % 8 * 256, 260 + floor(i / 8) * 256, 254, 254]);
 for (let i = 0; i < 6; i++) CELL['agent' + i] = [i * 236, 780, 230, 320]; ['poster0', 'poster1', 'poster2'].forEach((n, i) => CELL[n] = [1420 + i * 206, 780, 200, 320]);
-Object.assign(CELL, { k6: [0, 1108, 110, 224], flag: [116, 1108, 128, 190], times: [250, 1108, 150, 230], letters: [406, 1108, 110, 150], wait: [522, 1108, 70, 120], redman: [598, 1108, 64, 64], greenman: [598, 1176, 64, 64], spokes: [668, 1108, 224, 224], phone: [898, 1108, 150, 36], tel: [898, 1150, 140, 30], litter: [898, 1186, 120, 40], lost: [1054, 1108, 150, 210], bag: [1210, 1108, 224, 224], dir0: [1440, 1108, 600, 200], dir1: [0, 1340, 600, 200], van: [606, 1340, 700, 200], skip: [1312, 1340, 330, 100], grit: [1312, 1446, 330, 100], stripes: [1650, 1340, 128, 128], num: [1090, 1550, 56, 50], weave: [0, 1550, 256, 256], tartan: [260, 1550, 256, 256], net: [520, 1550, 256, 256], polenum: [782, 1550, 60, 120], sold: [850, 1550, 230, 80] });
+Object.assign(CELL, { k6: [0, 1108, 110, 224], flag: [116, 1108, 128, 190], times: [250, 1108, 150, 230], letters: [406, 1108, 110, 150], wait: [522, 1108, 70, 120], redman: [598, 1108, 64, 64], greenman: [598, 1176, 64, 64], spokes: [668, 1108, 224, 224], phone: [898, 1108, 150, 36], tel: [898, 1150, 140, 30], litter: [898, 1186, 120, 40], lost: [1054, 1108, 150, 210], bag: [1210, 1108, 224, 224], dir0: [1440, 1108, 600, 200], dir1: [0, 1340, 600, 200], van: [606, 1340, 700, 200], skip: [1312, 1340, 330, 100], grit: [1312, 1446, 330, 100], stripes: [1650, 1340, 128, 128], num: [1090, 1550, 56, 50], weave: [0, 1550, 256, 256], tartan: [260, 1550, 256, 256], net: [520, 1550, 256, 256], polenum: [782, 1550, 60, 120], sold: [850, 1550, 230, 80], ...CELLS });
 function sheet() {
   const c = new OffscreenCanvas(S, S), g = c.getContext('2d'), R = rnd(41), F = '"Hammersmith One", Arial, sans-serif', cell = (n, f) => { const [x, y, w, h] = CELL[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); }, text = (t, x, y, s, col, w, al = 'center') => { g.font = `700 ${s}px ${F}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y, w); }, box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, disc = (col, x, y, r) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   // sprigs: loose twigs with leaves, light enough to take any colour
@@ -41,6 +42,7 @@ function sheet() {
   cell('van', (w, h) => { box('#f4f2ea', 0, 0, w, h); box('#9db4bd', 0, h * .62, w, 16); box('#5d7f8c', 0, h * .72, w, 8); g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 3; g.strokeRect(w * .4, 14, w * .15, h - 24); text('Wanderer-ish', w * .8, h * .45, 30, '#5d7f8c'); });
   for (let i = 0; i < 16; i++) { const [x, y, w, h] = CELL.num; g.save(); g.translate(x + i * 58 + w / 2, y + h / 2 + 2); g.rotate((R() - .5) * .16); text(['7', '14', '23', '58', '102', '9A', '31', '66', '119', '8', '45', '77', '', '', '', '260'][i], 0, 0, 34 + R() * 10, '#f2f0e8', w - 4); g.restore(); } cell('polenum', (w, h) => { box('#f0c93a', 0, 0, w, h); text('No', w / 2, 30, 26, '#141416'); text('47', w / 2, 66, 30, '#141416'); text('ladder no', w / 2, 100, 11, '#141416'); });
   cell('weave', (w, h) => { box('#d8d2c4', 0, 0, w, h); for (let i = 0; i < 2400; i++) box(`rgba(${R() < .5 ? '20,16,10' : '255,250,240'},${R() * .16})`, R() * w, R() * h, 5, 2); }); cell('tartan', (w, h) => { box('#e6dfcc', 0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `hsla(${[350, 30, 200, 100][i % 4]},30%,${40 + R() * 30}%,.55)`; g.beginPath(); g.ellipse(R() * w, R() * h, 16, 10, R() * 3, 0, 7); g.fill(); } }); cell('net', (w, h) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 32; i++) { g.moveTo(i * 8, 0); g.lineTo(i * 8, h); g.moveTo(0, i * 8); g.lineTo(w, i * 8); } g.stroke(); });
+  draw({ cell, text, box, disc, dir, arrow, g });
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -169,6 +171,7 @@ Object.assign(M, {
 });
 const SETS = [['s30'], ['s20'], ['give'], ['noent'], ['oneway'], ['round'], ['school', 's20'], ['hump'], ['bend'], ['cam', 's30'], ['park'], ['dead'], ['weight'], ['cycle'], ['cross'], ['nowait'], ['hump', 's20']]; SETS.forEach((s, i) => M['sign' + i] = signpost(s, s[0] === 'park' ? 2.2 : 2.45, s[0] === 'give' ? .75 : s[0] === 'park' || s[0] === 'dead' ? .5 : .6));
 export const SIGNS = SETS.length;
+Object.assign(M, gear({ taper, disc, wheel, bush, blade, bloom, pot }));
 /** the sign for a text such as 30, give way, no entry */
 export const signFor = (t, s) => { const w = String(t || '').toLowerCase(), k = [[/30/, 0], [/20/, 1], [/give/, 2], [/entry/, 3], [/one.?way/, 4], [/round/, 5], [/school|child/, 6], [/hump/, 7], [/bend/, 8], [/camera/, 9], [/park|permit/, 10], [/through|dead/, 11], [/weight|7/, 12], [/cycle|bike/, 13], [/cross/, 14], [/wait|stopp/, 15], [/erdington|city/, 'dir0'], [/sutton|walmley/, 'dir1']].find(([r]) => r.test(w)); const i = k ? k[1] : s % SETS.length; return typeof i === 'string' ? i : 'sign' + i; };
 
@@ -194,7 +197,7 @@ export function paint(ctx, uTime) {
 
 /** Two pools of things (with and without shadow) and one for glass. Handles are numbers; a thing knows its place in the world, so the origin can move. */
 export class Pool {
-  constructor(ctx, uTime, group, cap = [2600, 5200]) {
+  constructor(ctx, uTime, group, cap = [4600, 7400]) {
     const [mat, depth] = paint(ctx, uTime), up = new THREE.Vector3(0, 1, 0); this.ctx = ctx; this.kinds = {}; this.ox = this.oz = 0; this.half = [];
     const geo = [[], []], glass = []; for (const n in M) { const d = M[n]; if (!d) continue; const a = new Kit(CELL, S), g = new Kit(CELL, S), b = new Kit(CELL, S); d.f(a, g, true); d.f(b, new Kit(CELL, S), false); const w = d.cast ? 0 : 1, A = a.build(), B = b.build(); for (const q of [A, B]) q.computeBoundingSphere(); this.kinds[n] = { w, a: geo[w].push(A) - 1, b: geo[w].push(B) - 1, near: d.near ** 2, cut: d.cut ** 2, glass: g.p.length ? glass.push(g.build()) - 1 : -1, r: A.boundingSphere.radius }; }
     for (const w of [0, 1]) { let v = 0, i = 0; for (const q of geo[w]) { v += q.attributes.position.count; i += q.index.count; } const N = cap[w], b = new THREE.BatchedMesh(N, v, i, mat); b.sortObjects = false; b.frustumCulled = false; b.castShadow = !w; b.receiveShadow = true; b.customDepthMaterial = depth; const ids = geo[w].map(q => b.addGeometry(q)); for (const k in this.kinds) { const K = this.kinds[k]; if (K.w === w) { K.a = ids[K.a]; K.b = ids[K.b]; } } group.add(b); this.half.push({ b, N, top: 0, free: [], kind: new Array(N).fill(null), state: new Int8Array(N).fill(2), X: new Float64Array(N), Y: new Float32Array(N), Z: new Float64Array(N), pane: new Int32Array(N).fill(-1), tick: 0 }); b.setColorAt(b.addInstance(0), new THREE.Vector4(1, 1, 1, 1)); b.setVisibleAt(0, false); this.half[w].top = 1; }

@@ -1,6 +1,7 @@
 // The solid part of the gardens: walls, fences, hedges, paving, lawns. One material with a stack of drawn and scanned pictures, one BatchedMesh cut in pages of equal size, so a tile that leaves gives its pages to the next one.
 import * as THREE from 'three';
 import { cityLight } from '../world.js';
+import { once } from '../slim.js';
 import { rnd, hash, mix } from './yards-plan.js';
 import { N, LIST, LAYER, BARS } from './yards-pictures.js';
 export { LAYER, BARS };
@@ -12,7 +13,7 @@ async function pictures(ctx) {
   const A = new Uint8Array(N * N * 4 * D), B = new Uint8Array(N * N * D), of = 3; await Promise.all([0, 1, 2].map(k => new Promise((ok, no) => {
     const w = new Worker(new URL('./yards-pictures.js', import.meta.url), { type: 'module' }), mine = scans.map((b, i) => i % of === k ? b : null); w.onerror = e => no(new Error('yards-pictures: ' + e.message));
     w.onmessage = ({ data: [a, b, mean] }) => { for (let i = k, q = 0; i < D; i += of, q++) { const n = N * N; A.set(a.subarray(q * n * 4, (q + 1) * n * 4), i * n * 4); B.set(b.subarray(q * n, (q + 1) * n), i * n); } Object.assign(AVG, mean); w.terminate(); ok(); }; w.postMessage([mine, k, of], mine.filter(Boolean)); })));
-  const tex = (a, n, col) => { const t = new THREE.DataArrayTexture(a, n, n, D); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (col) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  const tex = (a, n, col) => { const t = once(new THREE.DataArrayTexture(a, n, n, D)); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (col) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return [tex(A, N, true), tex(B, N / 2, false)];
 }
 

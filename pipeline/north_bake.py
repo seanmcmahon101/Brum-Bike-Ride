@@ -1,17 +1,35 @@
-"""python pipeline/north_bake.py [i,j ...]   data/north/land.pkl (north_land.py) -> public/north/: every real house, shop, tree and street of the north as rows for the kits, tile by tile. Format: dev/NORTH-DATA.md. 1:1: footprints, eaves and ridges are the surveyed ones."""
+"""python pipeline/north_bake.py [--out folder] [--data folder] [--work folder] [--tiles] [i,j ...]   data/north/land.pkl (north_land.py) -> public/north/: every real house, shop, tree and street of the north as rows for the kits, tile by tile. Format: dev/NORTH-DATA.md. 1:1: footprints, eaves and ridges are the surveyed ones."""
 import io, struct, heapq, collections, multiprocessing as mp, mapbox_earcut as earcut
 from north_land import *
-OUT=pathlib.Path("public/north"); T=240; PK="data/north/rows.pkl"; r2=lambda v:round(float(v),2)
-PLACES=[("Aston",52.5035,-1.8830),("Nechells",52.4985,-1.8650),("Gosta Green",52.4865,-1.8870),("Gravelly Hill",52.5130,-1.8580),("Salford",52.5095,-1.8650),("Stockland Green",52.5235,-1.8560),("Erdington",52.5245,-1.8385),("Tyburn",52.5130,-1.8330),("Chester Road",52.5345,-1.8310),("Wylde Green",52.5455,-1.8260),("Maney",52.5575,-1.8230),("Sutton Coldfield",52.5640,-1.8230),("Boldmere",52.5430,-1.8420),("Walmley",52.5450,-1.8020)]
+T=240; PK=WORK/"rows.pkl"; r2=lambda v:round(float(v),2)
+PLACES=[("Aston",52.5035,-1.8830),("Nechells",52.4985,-1.8650),("Gosta Green",52.4865,-1.8870),("Gravelly Hill",52.5130,-1.8580),("Salford",52.5095,-1.8650),("Stockland Green",52.5235,-1.8560),("Erdington",52.5245,-1.8385),("Tyburn",52.5130,-1.8330),("Chester Road",52.5345,-1.8310),("Wylde Green",52.5455,-1.8260),("Maney",52.5575,-1.8230),("Sutton Coldfield",52.5640,-1.8230),("Boldmere",52.5430,-1.8420),("Walmley",52.5450,-1.8020),("Ladywood",52.4795,-1.9215),("Brindleyplace",52.4785,-1.9130),("Jewellery Quarter",52.4870,-1.9125),("Five Ways",52.4725,-1.9175),("Edgbaston",52.4700,-1.9235),("Lee Bank",52.4715,-1.9045),("Birches Green",52.5165,-1.8240),("Bromford",52.5100,-1.8280)]
 PLACES=[(n,*game(a,b)) for n,a,b in PLACES]; district=lambda x,z: min(PLACES,key=lambda p:(p[1]-x)**2+(p[2]-z)**2)[0]
 class Land:
     def __init__(s,d): s.__dict__.update(d)
     def y(s,x,z):
         a=np.clip((np.asarray(x,float)-s.X0)/3,0,s.NX-1e-4); b=np.clip((np.asarray(z,float)-s.Z0)/3,0,s.NZ-1e-4); i=a.astype(int); j=b.astype(int); u=a-i; v=b-j; G=s.G; p,q,r,t=G[j,i],G[j,i+1],G[j+1,i],G[j+1,i+1]; return np.where(u>v,p+u*(q-p)+v*(t-q),p+v*(r-p)+u*(t-r))
+def apart(B,h,X0,Z0):
+    """Rows of houses that the map has as one long building, two storeys high: cut into houses of about 5.9 m. Only in the new pieces."""
+    out=[]
+    for p,id,t in B:
+        q=[]; c=p.centroid
+        if t["building"] in("yes","residential","house","terrace","semidetached_house") and 125<p.area<900 and not any(k in t for k in("shop","office","amenity","name")) and (num(t.get("building:levels")) or 2)<3 and extra(c.x,c.y):
+            m=np.array(p.minimum_rotated_rectangle.exterior.coords)[:4]; a,b=m[1]-m[0],m[2]-m[1]; m0=m[0]
+            if np.hypot(*a)<np.hypot(*b): m0,a,b=m[1],b,-a
+            l,w=np.hypot(*a),np.hypot(*b)
+            if l>16.5 and 5.5<w<14 and p.area>.6*l*w:
+                x0,z0,x1,z1=p.bounds; x,z=np.meshgrid(np.arange(x0+.5,x1),np.arange(z0+.5,z1)); s=np.stack([x.ravel(),z.ravel()],1); s=s[shapely.contains_xy(p.buffer(-1),s[:,0],s[:,1])]; v=h[np.clip((s[:,1]-Z0).astype(int),0,h.shape[0]-1),np.clip((s[:,0]-X0).astype(int),0,h.shape[1]-1)] if len(s) else np.zeros(1)
+                if 3.4<np.median(v)<7.8:
+                    n=max(2,round(l/5.9))
+                    for k in range(n):
+                        g=max(polys(p.intersection(Polygon([m0+a*k/n-b*.1,m0+a*(k+1)/n-b*.1,m0+a*(k+1)/n+b*1.1,m0+a*k/n+b*1.1]))),key=lambda g:g.area,default=None)
+                        if g is not None and g.area>20: q.append((shapely.geometry.polygon.orient(g),id*64+k,{**t,"building":"terrace"}))
+        out+=q or [(p,id,t)]
+    say("rows cut into houses:",len(out)-len(B),"more buildings"); return out
 def rows():
-    d=pickle.load(open("data/north/land.pkl","rb")); L=Land(d); road,B=d["road"],d["B"]; main=[r for r in road if r["k"]!="service" and not r["moto"]]; say(len(B),"buildings")
+    d=pickle.load(open(WORK/"land.pkl","rb")); L=Land(d); road,B=d["road"],d["B"]; main=[r for r in road if r["k"]!="service" and not r["moto"]]; say(len(B),"buildings")
     first,last,dtm=(fill(lidar(k))-BASE for k in("first","last","ground")); X0,Z0=d["X0"],d["Z0"]; H,W=dtm.shape
-    fast,hard,water,green=(d[k] for k in("fast","hard","water","green")); shapely.prepare(fast); solid=[b[0] for b in B]; ST=STRtree(solid); ML=[r["l"] for r in main]; MT=STRtree(ML); named=sorted({r["name"] for r in main if r["name"]}); sid={n:i for i,n in enumerate(named)}
+    B=apart(B,last-dtm,X0,Z0); fast,hard,water,green=(d[k] for k in("fast","hard","water","green")); water=water.union(d["quay"]); shapely.prepare(fast); solid=[b[0] for b in B]; ST=STRtree(solid); ML=[r["l"] for r in main]; MT=STRtree(ML); named=sorted({r["name"] for r in main if r["name"]}); sid={n:i for i,n in enumerate(named)}
     cen=np.array([shapely.get_coordinates(p.centroid)[0] for p in solid]); near=MT.nearest(shapely.points(cen)); foot=shapely.get_coordinates(shapely.line_interpolate_point([ML[k] for k in near],shapely.line_locate_point([ML[k] for k in near],shapely.points(cen))))
     # ---- which way a building looks, and its body: across the front u, back to front v
     works=d["L"]["works"].union(d["L"]["hardland"]); shapely.prepare(works); inworks=shapely.contains_xy(works,cen[:,0],cen[:,1]); shapely.prepare(d["L"]["works"]); factory=shapely.contains_xy(d["L"]["works"],cen[:,0],cen[:,1]); shops=[]
@@ -137,6 +155,7 @@ def rows():
         else: e,r,m=R; e=max(e,2.1); r=max(r,e+.2)
         sq=min(b[1]-b[0],b[3]-b[2])
         if r-e>.75*sq or k in("flats","tower","office","retail","plain") and r-e>3.5: e=r=R[2] if R else r          # not a pitched roof: parts of different height
+        if k=="retail" and max(e,r)>11 and a<4500 and t["building"] not in("retail","supermarket") and extra(*cen[i]): k="office"       # offices, flats and hotels with a shop in them
         if k in("flats","office","plain") and max(e,r)>24: k="tower"
         q2=p.simplify(.12); c=np.array(shapely.geometry.polygon.orient(q2,1).exterior.coords)[:-1]; f=body[i][0]; fr=[]
         for n in range(len(c)):
@@ -149,7 +168,7 @@ def rows():
             if o@g/dl>.6 and dl<34: fr.append(n)
         flr=max(1,round((lv or max(1,(e+.4)/3.05)))); st=street(i); old=district(*cen[i]) in OLD; h=rnd(st,"age"); age="vic" if k in("church","pub") and rnd(id)<.7 or k in("shop","school","works") and old and rnd(st,id//4)<.6 else "inter" if h<.45 else "post" if h<.85 else "new"
         g=dict(k=k,p=[v for q in c.tolist() for v in q],y=r2(min(L.y(c[:,0],c[:,1]))),e=r2(e),r=r2(max(e,r)),fl=int(flr),age=age,front=fr,s=zlib.crc32(str(id).encode())&65535)
-        if t.get("name") and k in("church","school","civic","pub","tower","flats") and k!="pub": g["name"]=t["name"][:40]
+        if t.get("name") and k in("church","school","civic","pub","tower","flats") and k!="pub" and (not extra(*cen[i]) or not any(v in t for v in("shop","office","amenity","tourism","brand","craft","leisure","healthcare")) and re.search(r"(House|Court|Tower|Heights|Mill|Works|Lofts|Place|Cube|Building|Church|Chapel|Cathedral|School|Academy|Library)$",t["name"]) and not re.search(r"Hotel|Hilton|Park Brind|Ltd|Doctor|^Dr ",t["name"])): g["name"]=t["name"][:40]
         big.append((float(cen[i][0]),float(cen[i][1]),g))
     # what a house has beyond its plain box: outriggers, kitchens, garages at the side
     body_of=collections.defaultdict(list)
@@ -226,6 +245,7 @@ def rows():
     if edge is not None:
         for l in lines(shapely.line_merge(edge.difference(clear).difference(fr))): 
             if l.length>2: bars.append(("h" if rnd(round(l.length,1))<.2 else "f",l.simplify(.15)))
+    tram=[l for e in D if e["type"]=="way" and e.get("tags",{}).get("railway")=="tram" and e["tags"].get("tunnel") in(None,"no") and len(e["geometry"])>1 for l in lines(LineString(xy(e["geometry"])).difference(CENTRE))]
     say("walls and fences",len(bars),"gardens",len(gd))
     # ---- the ride from town to Sutton, along real streets
     adj=collections.defaultdict(list); key=lambda c:(round(c[0],1),round(c[1],1)); PEN=dict(motorway=99,motorway_link=99,trunk_link=3,service=4)
@@ -256,13 +276,13 @@ def rows():
             way+=q[::-1][1 if way else 0:]
         else: say("no way from",a,"to",b)
     say("the ride",round(LineString(way).length) if len(way)>1 else 0,"m")
-    pickle.dump(dict(houses=houses,big=big,plots=plots,trees=trees,woods=woods,things=things,bars=bars,streets=[[n,district(*np.mean([shapely.get_coordinates(r["l"].centroid)[0] for r in main if r["name"]==n],0))] for n in named],sid=sid,spine=[r2(v) for q in way for v in q]),open(PK,"wb"),protocol=5); say("rows saved")
-U_=lambda l:unary_union([g for g in l if g is not None and not g.is_empty])
+    free=unary_union([l.buffer(1.7) for l in d["tow"]]); gate=unary_union([l.buffer(1.8) for l in d["links"]]); shapely.prepare(free); trees=[t for t in trees if not free.contains(Point(t[0],t[1]))]; bars=[(k,q) for k,l in bars for q in(lines(l.difference(gate)) if l.intersects(gate) else [l]) if q.length>.6]      # towpaths stay clear
+    pickle.dump(dict(houses=houses,big=big,plots=plots,trees=trees,woods=woods,things=things,bars=bars,tram=tram,streets=[[n,district(*np.mean([shapely.get_coordinates(r["l"].centroid)[0] for r in main if r["name"]==n],0))] for n in named],sid=sid,spine=[r2(v) for q in way for v in q]),open(PK,"wb"),protocol=5); say("rows saved")
 def rect(x,z,yaw,w,d): u,v=(math.cos(yaw),-math.sin(yaw)),(math.sin(yaw),math.cos(yaw)); return Polygon([(x+u[0]*a+v[0]*b,z+u[1]*a+v[1]*b) for a,b in((-w/2,d/2),(w/2,d/2),(w/2,-d/2),(-w/2,-d/2))])
 # ---------------------------------------------------------------- one tile
 def start():
-    global L,R_,TR; d=pickle.load(open("data/north/land.pkl","rb")); L=Land(d); R_=pickle.load(open(PK,"rb")); m=lambda f:np.load(f"data/north/{f}.npy",mmap_mode="r"); L.surf,L.base=m("surf"),m("base")
-    TR=dict(solid=STRtree([b[0] for b in L.B]),road=STRtree([r["l"] for r in L.road]),bars=STRtree([b[1] for b in R_["bars"]]),deck=STRtree([q["l"] for q in L.deck])); L.parts={k:(P:=[q for q in polys(getattr(L,k))],STRtree(P)) for k in("fast","hard","water","green")}
+    global L,R_,TR; d=pickle.load(open(WORK/"land.pkl","rb")); L=Land(d); R_=pickle.load(open(PK,"rb")); m=lambda f:np.load(WORK/f"{f}.npy",mmap_mode="r"); L.surf,L.base=m("surf"),m("base")
+    TR=dict(solid=STRtree([b[0] for b in L.B]),road=STRtree([r["l"] for r in L.road]),bars=STRtree([b[1] for b in R_["bars"]]),deck=STRtree([q["l"] for q in L.deck])); L.parts={k:(P:=[q for q in polys(getattr(L,k))],STRtree(P)) for k in("fast","hard","water","green","quay")}
     for k in("plaza","steps","works","site","hardland","parking"): P=polys(L.L[k]); L.parts[k]=(P,STRtree(P))
 def pick(k,R): P,t=L.parts[k]; q=[P[i] for i in t.query(R)]; return unary_union([shapely.make_valid(g).intersection(R) for g in q]) if q else Polygon()
 def pack(head,blobs):
@@ -296,8 +316,8 @@ def tile(ij):
                     if abs(s)>1e-3: p1,p2,p3=vid(*A,cls),vid(*B,cls),vid(*D,cls); tri.append((p1,p3,p2) if s>0 else (p1,p2,p3))
     v=np.array(list(V)); gi,gj=(x0-L.X0)//3,(z0-L.Z0)//3; h=L.G[gj:gj+81,gi:gi+81]
     # ---- surfaces, half a metre to a pixel
-    hard,water,green=(pick(k,wide) for k in("hard","water","green")); rd=ras(fast,x0,z0,4); sd=(nd.distance_transform_edt(rd)-nd.distance_transform_edt(1-rd))/2; sd=(np.clip(sd,-2,2)-.25*np.sign(sd))[8:-8,8:-8]; rd=rd[8:-8,8:-8]; hd,wa,gn=ras(hard,x0,z0),ras(water,x0,z0),ras(green,x0,z0); st=ras(pick("steps",wide),x0,z0); wk=ras(unary_union([pick("works",wide),pick("site",wide)]),x0,z0); pz=ras(pick("plaza",wide),x0,z0)
-    moto=unary_union([r["l"].buffer(r["w"]/2+.8) for k in TR["road"].query(wide) if (r:=L.road[k])["moto"]] or [Polygon()]).difference(unary_union([r["l"].buffer(r["w"]/2+2) for k in TR["road"].query(wide) if not (r:=L.road[k])["moto"]] or [Polygon()])); m=np.zeros((480,480),"u1"); m[gn>0]=3; m[hd>0]=2; m[rd>0]=1; m[(wa>0)&(rd==0)]=5; m[(st>0)&(rd==0)]=4; m[ras(moto.intersection(wide),x0,z0)>0]=0; m[ras(sol,x0,z0)>0]=0
+    hard,water,green=(pick(k,wide) for k in("hard","water","green")); rd=ras(fast,x0,z0,4); sd=(nd.distance_transform_edt(rd)-nd.distance_transform_edt(1-rd))/2; sd=(np.clip(sd,-2,2)-.25*np.sign(sd))[8:-8,8:-8]; rd=rd[8:-8,8:-8]; hd,wa,gn=ras(hard,x0,z0),ras(water,x0,z0),ras(green,x0,z0); st=ras(pick("steps",wide),x0,z0); qy=ras(pick("quay",wide),x0,z0)*(1-rd); wk=ras(unary_union([pick("works",wide),pick("site",wide)]),x0,z0); pz=ras(pick("plaza",wide),x0,z0)*(1-qy)
+    moto=unary_union([r["l"].buffer(r["w"]/2+.8) for k in TR["road"].query(wide) if (r:=L.road[k])["moto"]] or [Polygon()]).difference(unary_union([r["l"].buffer(r["w"]/2+2) for k in TR["road"].query(wide) if not (r:=L.road[k])["moto"]] or [Polygon()])); m=np.zeros((480,480),"u1"); m[gn>0]=3; m[hd>0]=2; m[qy>0]=0; m[rd>0]=1; m[(wa>0)&(rd==0)]=5; m[(st>0)&(rd==0)]=4; m[ras(moto.intersection(wide),x0,z0)>0]=0; m[ras(sol,x0,z0)>0]=0
     own=lambda x,z:x0<=x<x0+T and z0<=z<z0+T; loc=lambda l:[r2(v-(z0 if k%2 else x0)) for k,v in enumerate(l)]; flat=lambda c:[v for q in c for v in q]
     bars=[(R_["bars"][k][0],l) for k in TR["bars"].query(R) for l in lines(R_["bars"][k][1].intersection(R))]; im=Image.fromarray(m); dr=ImageDraw.Draw(im)
     for k,l in bars: dr.line([((x-x0)*2,(z-z0)*2) for x,z in l.coords],fill=0,width=2)
@@ -318,7 +338,7 @@ def tile(ij):
     lit=np.ones_like(g0); sx,sy,sz=SUN; hl=math.hypot(sx,sz)
     for r in np.arange(1.5,125,1.5): lit*=sh(round(sz/hl*r),round(sx/hl*r))<g0+.3+r*sy/hl
     up=lambda a:nd.zoom(nd.gaussian_filter(a,.8),2,order=1); yl=unary_union([r["l"].buffer(r["w"]/2+1.4,cap_style="flat") for k in TR["road"].query(wide) if (r:=L.road[k])["k"] in("primary","secondary","trunk","tertiary")] or [Polygon()]).intersection(wide)
-    gsoft=(1-rd)*(1-hd)*(1-wa)*(1-(wk>0)*(gn==0)); decks=[]
+    gsoft=(1-rd)*(1-hd)*(1-wa)*(1-qy)*(1-(wk>0)*(gn==0)); decks=[]
     for k in TR["deck"].query(R):                                          # kinds: 0 road, 1 rail, 2 footbridge, 3 a road carried by the land
         q=L.deck[k]; p=q["p"]; c=[own(x,z) for x,_,z in p]
         for n in range(len(p)):                                            # each piece belongs to the tile its start lies in
@@ -328,16 +348,16 @@ def tile(ij):
     CL=dict(service=0,residential=1,living_street=1,unclassified=2,tertiary=2,secondary=3,primary=4,trunk=4,motorway=5,motorway_link=5)
     head=lambda H:dict(b=H,houses=[[q[0],r2(q[1]-x0),r2(q[2]-z0),round(q[3],4),*map(r2,q[4:8]),*q[8:]] for q in R_["houses"] if own(q[1],q[2])],big=[{**b,"p":loc(b["p"])} for x,z,b in R_["big"] if own(x,z)],plots=[[r2(q[0]-x0),r2(q[1]-z0),round(q[2],4),r2(q[3]),r2(q[4]),*q[5:]] for q in R_["plots"] if own(q[0],q[1])],
         trees=[[r2(t[0]-x0),r2(t[1]-z0),r2(t[2]),*t[3:]] for t in trees],woods=[loc(flat(list(p.exterior.coords)[:-1])) for w in R_["woods"] if w.intersects(R) for p in polys(w.intersection(R)) if p.area>30],things={k:[[r2(q[0]-x0),r2(q[1]-z0),*[round(v,3) for v in q[2:]]] for q in l] for k,l in th.items()},lines=[[k,*loc(flat(l.coords))] for k,l in bars if l.length>.6],
-        roads=[[R_["sid"].get(r["name"],-1),CL.get(r["k"].replace("_link",""),2),r2(r["w"]),int(r["one"]),loc(flat(l.coords))] for k in TR["road"].query(R) if not (r:=L.road[k])["drive"] for l in lines(r["l"].intersection(R)) if l.length>1],decks=[q[:3] for q in decks],rail=[loc(flat(l.coords)) for q in L.rail if q.intersects(R) for l in lines(q.intersection(R)) if l.length>1])
+        roads=[[R_["sid"].get(r["name"],-1),CL.get(r["k"].replace("_link",""),2),r2(r["w"]),int(r["one"]),loc(flat(l.coords))] for k in TR["road"].query(R) if not (r:=L.road[k])["drive"] for l in lines(r["l"].intersection(R)) if l.length>1],decks=[q[:3] for q in decks],rail=[loc(flat(l.coords)) for q in L.rail if q.intersects(R) for l in lines(q.intersection(R)) if l.length>1],tram=[loc(flat(l.coords)) for q in R_["tram"] if q.intersects(R) for l in lines(q.intersection(R)) if l.length>1])
     d=pack(head,dict(h=np.round((h+50)*200).astype("<u2").tobytes(),qx=v[:,0].astype("<u2").tobytes(),qz=v[:,1].astype("<u2").tobytes(),cl=v[:,2].astype("u1").tobytes(),ix=np.array(tri,"<u4").tobytes(),mask=m.tobytes(),hard=(((rd>0)|(hd>0)|(st>0))[::2,::2]*1+(st>0)[::2,::2]).astype("u1").tobytes(),a=webp(0,sd/4+.5,soft(pz),soft(gsoft)),bb=webp(88,up(sky),up(lit),np.where(rd>0,ras(yl,x0,z0),0)),c=webp(0,soft(st*(1-rd)),soft(wa*(1-rd)),soft((wk>0)&(rd==0)&(hd==0)&(gn==0))))); (OUT/"t"/f"{i}_{j}.binz").write_bytes(d); return i,j,len(d),len(tri)
 SUN=json.load(open("pipeline/sun.json"))["dir"]
 if __name__=="__main__":
     a=sys.argv[1:]; only=[tuple(map(int,q.split(","))) for q in a if "," in q]
     if "--tiles" not in a:
-        rows(); dt=fill(lidar("ground"))-BASE; la=fill(lidar("last"))-BASE; d=pickle.load(open("data/north/land.pkl","rb")); s=np.array(raster([b[0] for b in d["B"]]))>0; np.save("data/north/surf.npy",np.where(s,np.maximum(la,dt),dt).astype("f4")); np.save("data/north/base.npy",dt.astype("f4")); del dt,la,s,d
+        rows(); dt=fill(lidar("ground"))-BASE; la=fill(lidar("last"))-BASE; d=pickle.load(open(WORK/"land.pkl","rb")); s=np.array(raster([b[0] for b in d["B"]]))>0; np.save(WORK/"surf.npy",np.where(s,np.maximum(la,dt),dt).astype("f4")); np.save(WORK/"base.npy",dt.astype("f4")); del dt,la,s,d
     (OUT/"t").mkdir(parents=True,exist_ok=True); todo=only or tiles()
     if not only: [f.unlink() for f in (OUT/"t").glob("*.binz")]
-    with mp.Pool(5,start) as p: done=[]; [done.append(q) for q in p.imap_unordered(tile,todo)]
+    with mp.Pool(4,start) as p: done=[]; [done.append(q) for q in p.imap_unordered(tile,todo)]
     r=pickle.load(open(PK,"rb"))
     if not only: json.dump(dict(tiles=sorted(q[:3] for q in done),streets=r["streets"],spine=r["spine"],places=[[n,round(x),round(z)] for n,x,z in PLACES]),open(OUT/"index.json","w",encoding="utf8"),separators=(",",":"),ensure_ascii=False)
     say(len(done),"tiles",sum(q[2] for q in done)//1024,"KB",sum(q[3] for q in done)//len(done),"triangles each")
