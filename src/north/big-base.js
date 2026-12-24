@@ -1,6 +1,6 @@
 // What the big buildings are written into: one store of quads for walls and one for everything else, each a single draw call, and the two materials that wear them.
 import * as THREE from 'three';
-import { COMMON, SUNNY, commonUniforms, wallMaterial } from '../facade.js';
+import { COMMON, SUNNY, commonUniforms, wallMaterial, plainWalls } from '../facade.js'; import { standIn } from '../paint.js';
 import { BRICKS } from './big-ads.js';
 const V = 256;   // vertices in a page: 64 quads
 const WALL = [['position', Float32Array, 3], ['normal', Int8Array, 4, 1], ['aW', Float32Array, 4], ['aX', Float32Array, 4], ['aY', Float32Array, 4]], TRIM = [['position', Float32Array, 3], ['normal', Int8Array, 4, 1], ['aC', Uint8Array, 4, 1], ['aD', Uint8Array, 4, 1], ['aU', Float32Array, 3]];
@@ -149,7 +149,7 @@ export function wallPaint(ctx, scans, rows, show, pics, ads, errors) {
     swap('if (a1.w < 14.5 &&', 'if (a1.w < 31.5 &&'); swap('1. - v)) / 4., gx / vec2(16., -8.2), gy / vec2(16., -8.2))', '1. - v)) / vec2(4., 8.), gx / vec2(16., -16.4), gy / vec2(16., -16.4))');
     swap('if (!hole) return;\n\n  // ---- the hole', FINISH.trimStart().replaceAll('SHEETS', SHEETS)); s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'north-big-wall7'; return m;
+  m.customProgramCacheKey = () => 'north-big-wall7'; const plain = plainWalls(ctx.phone); delete m.userData.light; return standIn(m, (f, cut) => { f = plain(f, cut); return ctx.phone ? f : cut(f, FINISH.trimStart().slice(0, 40), '  if (!hole) return;\n\n  // ---- the hole'); });
 }
 
 /** Trim codes: 0-6 a wall scan at its true size, 7 stone, 11 striped cloth, 12 cloth, 13 gloss paint, 14 metal, 15 felt, 16 lead, 17 matt panel, 20 lettering, 21 pictures of the centre, 22 lamp,

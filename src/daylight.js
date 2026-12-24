@@ -135,6 +135,14 @@ float curve(float x) { float film = x * .84, open = x * 1.5; film = film * (2.51
   }
 `;
 
+/** The photographed sky, up to 9 times as bright as white. The picture holds logarithms (pipeline/sky.py). */
+export async function sky(url, small) {
+  const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), w = small ? b.width / 2 : b.width, h = small ? b.height / 2 : b.height, g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, w, h); b.close();
+  const d = g.getImageData(0, 0, w, h).data, half = Uint16Array.from({ length: 256 }, (_, i) => THREE.DataUtils.toHalfFloat(Math.expm1(i / 255 * Math.log1p(72)) / 8)), one = THREE.DataUtils.toHalfFloat(1), o = new Uint16Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let i = y * w * 4, k = (h - 1 - y) * w * 4, e = i + w * 4; i < e; i += 4, k += 4) { o[k] = half[d[i]]; o[k + 1] = half[d[i + 1]]; o[k + 2] = half[d[i + 2]]; o[k + 3] = one; }
+  const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping); t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; return t;
+}
+
 export function daylight(ctx) {
   const { renderer, camera, scene, sunDir, phone, q } = ctx;
   const gl = renderer.getContext();
@@ -142,7 +150,7 @@ export function daylight(ctx) {
   if (phone || q.get('quality') === 'low' || !renderer.extensions.has('EXT_color_buffer_float') ||
       !gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES).includes(4)) {
     scene.fog.density = .0016;
-    return Object.assign(() => renderer.render(scene, camera), { compile: () => renderer.compileAsync(scene, camera) });
+    return Object.assign(() => renderer.render(scene, camera), { target: () => null });
   }
 
   const frame = new THREE.WebGLRenderTarget(1, 1, {
@@ -152,8 +160,8 @@ export function daylight(ctx) {
     format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter
   });
-  const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), LEVELS = 6, downs = Array.from({ length: LEVELS }, target), ups = Array.from({ length: LEVELS - 1 }, target);
-  let eyes = [target(), target()]; for (const e of eyes) e.texture.minFilter = e.texture.magFilter = THREE.NearestFilter; let jumped = 2;
+  const soft = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), LEVELS = 6, downs = Array.from({ length: LEVELS }, soft), ups = Array.from({ length: LEVELS - 1 }, soft);
+  let eyes = [soft(), soft()]; for (const e of eyes) e.texture.minFilter = e.texture.magFilter = THREE.NearestFilter; let jumped = 2;
   const pixel = new THREE.Vector2(), aoPixel = new THREE.Vector2(), halfView = new THREE.Vector2();
   const sunView = new THREE.Vector3(), upView = new THREE.Vector3();
   const uniforms = {
@@ -181,8 +189,8 @@ export function daylight(ctx) {
       aoPixel.set(1 / ao.width, 1 / ao.height);
     }
   };
-  /** Lets the browser build all the shaders side by side before the first picture. */
-  const compile = async () => { fit(); renderer.setRenderTarget(frame); const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await p; };
+  /** What the city is painted into: its shaders are built for that. */
+  const target = () => { fit(); return frame; };
   return Object.assign(() => {
     renderer.info.reset();
     if (ctx.lite) { scene.fog.density = .0016; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // a slow computer: straight to the screen
@@ -202,5 +210,5 @@ export function daylight(ctx) {
     uniforms.ease.value = jumped > 0 ? 1 : 1 - Math.exp(-dt * 1.7); jumped--; uniforms.before.value = eyes[0].texture; renderer.setRenderTarget(eyes[1]); measure.render(renderer); eyes.reverse(); uniforms.eye.value = eyes[0].texture;
     renderer.setRenderTarget(null);
     expose.render(renderer); renderer.autoClear = auto;
-  }, { compile });
+  }, { target });
 }

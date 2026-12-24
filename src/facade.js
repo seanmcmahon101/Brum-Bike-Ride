@@ -1,7 +1,7 @@
 // The wall shader. Every wall quad knows its metres (along, up) and points at a row of a small "design" texture that describes the building.
 // Windows are real holes to the eye: the view ray is followed into the wall, onto the reveal, the frame, the glass and then into a room.
 import * as THREE from 'three'; import { once } from './slim.js';
-import { reflectedStreet } from './signs.js';
+import { reflectedStreet } from './signs.js'; import { standIn, NOSTREET } from './paint.js';
 export const SCANS = ['red_brick_03', 'large_red_bricks', 'brick_wall_006', 'sandstone_blocks_08', 'concrete_wall_008', 'granite_tile', 'roof_slates_02'];
 
 /** All wall scans in two array textures, so that one material can wear any of them. Also the mean colour of each, to tint them exactly. */
@@ -322,5 +322,11 @@ export function wallMaterial(ctx, scans, design, show, pics) {
         
         reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1., .91, .79) * gA * (GROUNDLIGHT * (1. - wn.y) + .16 * max(dot(-gNw, uSun), 0.) * smoothstep(60., 12., vY.x)); }                 // light thrown back by the pavement and by the sunny side of the street`);
   };
-  m.customProgramCacheKey = () => 'brum-wall'; return m;
+  m.customProgramCacheKey = () => 'brum-wall'; return standIn(m, plainWalls(ctx.phone));
 }
+
+/** The stand-in for the walls: one tone behind each window, no mirrored street, and (but for phones, which keep it) none of the three buildings that are like nothing else. */
+export const plainWalls = phone => (f, cut) => {
+  f = cut(f, 'vec3 in0 = look >= 0', '\n', 'vec3 in0 = (vec3(.05, .052, .055) + warm * (content == 3 || content == 5 ? .16 : .13 * step(hs3, lit))) * (.6 + .8 * h1(id * 77.));').replace(...NOSTREET);
+  return phone ? f : cut(f, '  if (kind >= 8 && kind <= 10) {', '  // ---- the wall\n');
+};
