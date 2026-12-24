@@ -339,5 +339,5 @@ if __name__=="__main__":
     if not only: [f.unlink() for f in (OUT/"t").glob("*.binz")]
     with mp.Pool(5,start) as p: done=[]; [done.append(q) for q in p.imap_unordered(tile,todo)]
     r=pickle.load(open(PK,"rb"))
-    if not only: json.dump(dict(tiles=sorted(q[:3] for q in done),streets=r["streets"],spine=r["spine"]),open(OUT/"index.json","w",encoding="utf8"),separators=(",",":"),ensure_ascii=False)
+    if not only: json.dump(dict(tiles=sorted(q[:3] for q in done),streets=r["streets"],spine=r["spine"],places=[[n,round(x),round(z)] for n,x,z in PLACES]),open(OUT/"index.json","w",encoding="utf8"),separators=(",",":"),ensure_ascii=False)
     say(len(done),"tiles",sum(q[2] for q in done)//1024,"KB",sum(q[3] for q in done)//len(done),"triangles each")
