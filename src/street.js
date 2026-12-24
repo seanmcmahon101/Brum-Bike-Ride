@@ -2,6 +2,7 @@
 // All furniture is one BatchedMesh (one draw call, each thing culled by itself) with a near and a far model per kind; glass, walls and hoardings have a batch each.
 import * as THREE from 'three';
 import { thin } from './slim.js';
+import { quick } from './quick.js';
 import { cityLight } from './world.js';
 import { makeCars, CAR_TYPES, CAR_SIZE, CAR_COLOURS, glassMaterial, streetShine } from './cars.js';
 import roads from './roads.json';
@@ -152,7 +153,7 @@ export function material(W, map, uTime = { value: 0 }) {
 }
 /** turn triangles whose winding disagrees with their normals: with two-sided materials those would be lit from behind */
 function orient(g) { const a = g.index.array, p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < a.length; i += 3) { const A = a[i] * 3, B = a[i + 1] * 3, C = a[i + 2] * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2]; if ((uy * vz - uz * vy) * (n[A] + n[B] + n[C]) + (uz * vx - ux * vz) * (n[A + 1] + n[B + 1] + n[C + 1]) + (ux * vy - uy * vx) * (n[A + 2] + n[B + 2] + n[C + 2]) < 0) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } } return g; }
-export function batch(geos, items, mat, { cast = true, colour = false } = {}) { let v = 0, i = 0; for (const g of geos) { v += g.attributes.position.count; i += g.index.count; } const b = new THREE.BatchedMesh(items, v, i, mat); b.sortObjects = false; b.castShadow = cast; b.receiveShadow = true; const ids = geos.map(g => b.addGeometry(g)); return [b, ids]; }
+export function batch(geos, items, mat, { cast = true, colour = false } = {}) { let v = 0, i = 0; for (const g of geos) { v += g.attributes.position.count; i += g.index.count; } const b = new THREE.BatchedMesh(items, v, i, mat); b.sortObjects = false; b.castShadow = cast; b.receiveShadow = true; const ids = geos.map(g => b.addGeometry(g)); return [quick(b), ids]; }
 
 /** Draws a list of things [model, x, y, z, yaw, colour, own matrix or null, lean] as one batch with a near and a far model each, and their glass as a second one. update(dt) picks the models; call it every frame. */
 export function furnish(ctx, models, put, mat, depth, { hedges = [], kit = () => new Kit(), opacity = .22 } = {}) {

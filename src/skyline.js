@@ -2,6 +2,8 @@
 // Named buildings are where they really are (to about 50 m) and as tall; the houses between them are only typical of each side of town. Five draw calls in all.
 import * as THREE from 'three';
 import { Mould } from './landmarks/kit.js';
+import { squares } from './quick.js';
+import { PHONE } from './slim.js';
 const PI = Math.PI, AT = (lat, lon) => [(lon + 1.89993) * 67850, (52.48044 - lat) * 111250];
 // how high the land lies, metres above the map's zero (103 m above the sea): the Rea and the Tame lie low, Edgbaston and Handsworth high. Approximate.
 const LAND = [[-1230, 1000, 45], [-1800, 100, 33], [-2300, 2600, 40], [-900, -900, 34], [-2400, -900, 42], [-1700, -2900, 44], [0, -1600, 17], [1000, -3000, 9], [1900, -1300, 6], [1100, -200, 9], [900, 900, 5], [900, 1650, 22], [300, 2700, 14], [2150, 550, 17], [3200, 1200, 24], [1400, 3200, 42], [-200, 1300, 22], [3200, -2600, 9]];
@@ -73,12 +75,14 @@ export function skyline(W) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(0,0,0,.07)'; for (let i = 0; i < 8; i++) g.fillRect(0, i * 64 + 61, 512, 3);
   for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const k = R(); g.fillStyle = k < .12 ? '#b9b3a4' : k < .5 ? '#4e5a66' : '#39434d'; g.fillRect(i * 64 + 16, j * 64 + 14, 32, 34); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(i * 64 + 31, j * 64 + 14, 2, 34); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(i * 64 + 15, j * 64 + 13, 34, 3); }
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
-  const add = (m, o) => { const q = m.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, ...o }), { cast: false, receive: false }); q.updateMatrix(); group.add(q); }; add(A, { map: tx }); add(F, { side: THREE.DoubleSide });
+  const add = (m, o) => { group.add(squares(m.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, ...o }), 500)); }; add(A, { map: tx }); add(F, { side: THREE.DoubleSide });
   // trees: a lump of leaves each
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Vector3(), c = new THREE.Color(), leaves = new THREE.MeshStandardMaterial({ roughness: 1 }), near = wood.filter(t => beyond(t[0], t[2]) < 260), far = wood.filter(t => beyond(t[0], t[2]) >= 260);
-  for (const [list, detail] of [[near, 2], [far, 0]]) {
-    const lump = new THREE.IcosahedronGeometry(1, detail), P = lump.attributes.position, N = lump.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = .88 + .16 * Math.sin(x * 5.1 + y * 7.3) * Math.sin(z * 6.1 + x * 2) + .05 * Math.sin(x * 13 + z * 11 + y * 17); N.setXYZ(i, x, y, z); P.setXYZ(i, x * k, y * k + .85, z * k); }
-    const T = new THREE.InstancedMesh(lump, leaves, list.length); list.forEach(([x, y, z, s], i) => { q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, R() * 6); T.setMatrixAt(i, m.compose(v.set(x, y - .5, z), q, e.set(s * .72, s * .8, s * .72))); T.setColorAt(i, c.setHex(pick([0x4c6232, 0x566b38, 0x435a30, 0x5f7040]))); }); T.frustumCulled = false; group.add(T);
+  const fields = new Map(); for (const [all, detail, side] of [[near, PHONE ? 1 : 2, 700], [far, 0, 1600]]) for (const t of all) { const k = [detail, Math.floor(t[0] / side), Math.floor(t[2] / side)].join(); if (!fields.has(k)) fields.set(k, [[], detail]); fields.get(k)[0].push(t); }
+  const shaped = g => { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = .88 + .16 * Math.sin(x * 5.1 + y * 7.3) * Math.sin(z * 6.1 + x * 2) + .05 * Math.sin(x * 13 + z * 11 + y * 17); N.setXYZ(i, x, y, z); P.setXYZ(i, x * k, y * k + .85, z * k); } return g; };
+  const lumps = {}; for (const [list, detail] of fields.values()) {
+    const lump = lumps[detail] ??= shaped(new THREE.IcosahedronGeometry(1, detail));
+    const T = new THREE.InstancedMesh(lump, leaves, list.length); list.forEach(([x, y, z, s], i) => { q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, R() * 6); T.setMatrixAt(i, m.compose(v.set(x, y - .5, z), q, e.set(s * .72, s * .8, s * .72))); T.setColorAt(i, c.setHex(pick([0x4c6232, 0x566b38, 0x435a30, 0x5f7040]))); }); T.computeBoundingSphere(); group.add(T);
   }
   console.info(`skyline: ${wood.length} trees, ${Math.round((A.m + F.m) / 3000)} k triangles of buildings`); for (const o of group.children) { o.matrixAutoUpdate = false; } return group;
 }

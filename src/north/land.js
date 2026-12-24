@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { wrap } from './ground.js';
 import { KERB } from '../world.js';
+import { quick } from '../quick.js';
+import { PHONE } from '../slim.js';
 const T = 240, X0 = -720, Z0 = -600, BLEND = 120, REACH = 2300, HEM = 5, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -50,7 +52,7 @@ export function country(ctx, L, store) {
         c *= .62 + .42 * n1 + .34 * n2; c = mix(c, c.g * vec3(.72, 1.12, .42), .55 * smoothstep(.42, .7, n2 + .2 * (n3 - .5))); c *= mix(1., .35 + 3.1 * turf.g + .3 * n3, close); diffuseColor.rgb = mix(c, vec3(.03, .042, .04), wet);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, .12, wet);');
   }; mat.customProgramCacheKey = () => 'country';
-  const land = new THREE.BatchedMesh(cells.size, nv, nx, mat); land.sortObjects = false; land.receiveShadow = true; land.frustumCulled = false; land.name = 'land'; const m4 = new THREE.Matrix4();
+  const land = quick(new THREE.BatchedMesh(cells.size, nv, nx, mat)); land.sortObjects = false; land.receiveShadow = true; land.frustumCulled = false; land.name = 'land'; const m4 = new THREE.Matrix4();
   for (const c of cells.values()) { const g = shape(c.i, c.j, c.n); c.id = land.addInstance(c.geo = land.addGeometry(g)); land.setMatrixAt(c.id, m4.makeTranslation(c.x, 0, c.z)); if (store.centre(c.i, c.j)) { c.centre = true; c.hidden = true; land.setVisibleAt(c.id, false); } } group.add(land);
   const reshape = (i, j) => { const c = cells.get(key(i, j)); if (!c) return; land.setGeometryAt(c.geo, shape(i, j, c.n)); c.stuff = null; };
 
@@ -82,7 +84,7 @@ export function country(ctx, L, store) {
     s.fragmentShader = 'varying vec3 vCol; varying vec3 vW;\n' + s.fragmentShader.replace('#include <map_fragment>', `diffuseColor.rgb = vCol; if (vW.z < .5) { ${WINDOWS} diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06, .07, .085), win * .85); }`); }; build.customProgramCacheKey = () => 'far houses';
   leaf.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 iA, iB, iC; varying vec3 vCol;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'float cs = cos(iA.w), sn = sin(iA.w); vec3 objectNormal = normalize(vec3(normal.x * cs + normal.z * sn, normal.y + .25, normal.z * cs - normal.x * sn));').replace('#include <begin_vertex>', 'vec3 p0 = position * iB.xyz; vCol = iC.rgb * (.55 + .5 * smoothstep(-.8, .7, normal.y)); vec3 transformed = iA.xyz + vec3(p0.x * cs + p0.z * sn, p0.y, p0.z * cs - p0.x * sn);'); s.fragmentShader = 'varying vec3 vCol;\n' + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = vCol;'); }; leaf.customProgramCacheKey = () => 'far trees';
   const lump = detail => { const g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position; g.deleteAttribute('uv'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = .88 + .2 * Math.sin(x * 5.1 + y * 7.3) * Math.sin(z * 6.1 + x * 2); g.attributes.normal.setXYZ(i, x, y, z); P.setXYZ(i, x * k, y * k + 1.05, z * k); } return g; };
-  const houses = pool(form(), 14000, build), rough = pool(lump(0), 16000, leaf), fine = pool(lump(2), 1500, leaf); houses.m.name = 'far houses'; rough.m.name = 'far trees';
+  const houses = pool(form(), 14000, build), rough = pool(lump(0), 16000, leaf), fine = pool(lump(PHONE ? 1 : 2), 1500, leaf); houses.m.name = 'far houses'; rough.m.name = 'far trees';
 
   // ---- the centre from outside: its real buildings as plain blocks, and the tall ones as shapes on the horizon
   const old = ctx.W, prisms = (list, k = 1) => {
@@ -104,7 +106,7 @@ export function country(ctx, L, store) {
     let room = Math.hypot(e.x - at.x, e.z - at.z) > 400 ? 1e9 : 6; at.copy(e); stale = false; count = 0; const ox = Math.round(e.x / T) * T, oz = Math.round(e.z / T) * T, r = Math.ceil(REACH / T), ci = Math.floor((e.x - X0) / T), cj = Math.floor((e.z - Z0) / T); for (const p of [houses, rough, fine]) { p.n = 0; p.m.position.set(ox, 0, oz); p.m.updateMatrix(); }
     const copy = (p, a, dx, dz, thin) => { const D = p.data.array; let o = p.n * 12; if (!thin) { const n = Math.min(a.length / 12, p.max - p.n); D.set(n * 12 === a.length ? a : a.subarray(0, n * 12), o); for (let k = 0; k < n; k++, o += 12) { D[o] += dx; D[o + 2] += dz; } p.n += n; return; }
       for (let k = 0; k < a.length && p.n < p.max; k += 24, o += 12, p.n++) { for (let q = 0; q < 12; q++) D[o + q] = a[k + q]; D[o] += dx; D[o + 2] += dz; } };   // in the haze every other one will do
-    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { const c = cells.get(key(i, j)); if (!c || c.hidden || c.centre) continue; const d = Math.hypot(c.x + T / 2 - e.x, c.z + T / 2 - e.z); if (d > REACH || !store.tile(i, j) && Math.hypot(c.x + T / 2, c.z + T / 2) < 3500) continue; if (!c.stuff && room-- <= 0) { stale = true; continue; } const s = c.stuff ?? stuff(c); copy(houses, s.b, c.x - ox, c.z - oz, d > 1250); copy(d < near ? fine : rough, s.w, c.x - ox, c.z - oz, d > 1000); }
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { const c = cells.get(key(i, j)); if (!c || c.hidden || c.centre) continue; const d = Math.hypot(c.x + T / 2 - e.x, c.z + T / 2 - e.z); if (d > REACH || !store.tile(i, j) && Math.hypot(c.x + T / 2, c.z + T / 2) < 3500) continue; if (!c.stuff && room-- <= 0) { stale = true; continue; } const s = c.stuff ?? stuff(c); copy(houses, s.b, c.x - ox, c.z - oz, d > (PHONE ? 800 : 1250)); copy(d < near ? fine : rough, s.w, c.x - ox, c.z - oz, d > (PHONE ? 500 : 1000)); }
     for (const p of [houses, rough, fine]) { p.g.instanceCount = p.n; p.m.visible = p.n > 0; p.data.clearUpdateRanges(); p.data.addUpdateRange(0, p.n * 12); p.data.needsUpdate = true; }
   }
   let asBlocks = false;
